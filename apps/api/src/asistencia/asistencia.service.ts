@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Clock, todayInArgentina } from '../common/clock.js';
 import { Transactions } from '../database/transactions.js';
 import { EdicionesService } from '../ediciones/ediciones.service.js';
@@ -15,9 +15,22 @@ import {
   type RosterEntry,
 } from './asistencia.repository.js';
 
-export type ClaseRoster = { clase: ClaseContext; alumnos: RosterEntry[]; puedeTomarAsistencia: boolean };
+export type ClaseRoster = { clase: ClaseContext; alumnos: RosterEntry[]; puedeTomarAsistencia: boolean; asistenciaCargada: boolean };
 export type StudentSummary = { inscripcionId: number; alumnoId: number; alumno: string; dni: string } & AttendanceSummary;
 export type EdicionAsistencia = { edicionId: number; edicion: string; clasesDictadas: number; alumnos: StudentSummary[] };
+
+export type ClaseEstadoAsistencia = 'CARGADA' | 'PENDIENTE' | 'HOY' | 'FUTURA' | 'NO_REQUERIDA';
+export type ClaseAsistenciaView = { clase: ClaseContext; estado: ClaseEstadoAsistencia; registrados: number; esperados: number };
+
+export type ProfesorPendiente = {
+  profesorId: number;
+  profesor: string;
+  pendientes: number;
+  /** Fecha de la clase pendiente más antigua. */
+  desde: string;
+  clases: { claseId: number; edicionId: number; edicion: string; propuesta: string; numero: number; fecha: string; horaInicio: string; horaFin: string; esperados: number }[];
+};
+export type AsistenciaPendiente = { totalClases: number; profesores: ProfesorPendiente[] };
 
 @Injectable()
 export class AsistenciaService {
@@ -32,10 +45,14 @@ export class AsistenciaService {
   /** La clase con sus alumnos y la asistencia ya cargada. Un profesor solo accede a sus clases (404 si no son suyas). */
   async roster(user: CurrentUser, claseId: number): Promise<ClaseRoster> {
     const clase = await this.visibleClase(user, claseId);
+    const cargada = clase.registrados > 0;
+    // El profesor carga una sola vez; corregir después es tarea de Administración o Supervisión.
+    const lockedForUser = user.role === 'PROFESOR' && cargada;
     return {
       clase,
       alumnos: await this.repository.roster(claseId),
-      puedeTomarAsistencia: clase.requiereAsistencia && canTakeAttendance(clase.fecha, this.today()),
+      asistenciaCargada: cargada,
+      puedeTomarAsistencia: clase.requiereAsistencia && canTakeAttendance(clase.fecha, this.today()) && !lockedForUser,
     };
   }
 
@@ -43,6 +60,10 @@ export class AsistenciaService {
     const clase = await this.visibleClase(user, claseId);
     if (!clase.requiereAsistencia) throw new BadRequestException('Esta propuesta no requiere tomar asistencia');
     if (!canTakeAttendance(clase.fecha, this.today())) throw new BadRequestException('Todavía no se puede tomar asistencia de una clase futura');
+    const alreadyLoaded = clase.registrados > 0;
+    if (user.role === 'PROFESOR' && alreadyLoaded) {
+      throw new ConflictException('La asistencia de esta clase ya fue cargada. Si hay un error, pedile a Administración o Supervisión que la corrija.');
+    }
 
     const roster = await this.repository.roster(claseId);
     const allowedInscripciones = new Set(roster.map((entry) => entry.inscripcionId));
@@ -53,13 +74,70 @@ export class AsistenciaService {
       if (!validEstados.has(record.estadoAsistenciaId)) problems.push(`Estado de asistencia inválido (${record.estadoAsistenciaId})`);
     }
     if (new Set(records.map((record) => record.inscripcionId)).size !== records.length) problems.push('Hay alumnos repetidos en la carga');
+    // La primera carga del profesor es definitiva: tiene que cubrir a todos los alumnos de la clase.
+    if (user.role === 'PROFESOR' && new Set(records.map((record) => record.inscripcionId)).size < roster.length) {
+      problems.push('Marcá el estado de todos los alumnos antes de guardar: después no se puede modificar');
+    }
     if (problems.length > 0) throw new BadRequestException(problems);
 
     await this.transactions.run(async () => {
       await this.repository.save(claseId, records, user.id, this.clock.now());
-      await this.history.record({ entity: 'CLASE', entityId: claseId, action: 'ASISTENCIA_REGISTRADA', detail: { alumnos: records.length }, userId: user.id });
+      await this.history.record({
+        entity: 'CLASE',
+        entityId: claseId,
+        action: alreadyLoaded ? 'ASISTENCIA_CORREGIDA' : 'ASISTENCIA_REGISTRADA',
+        detail: { alumnos: records.length },
+        userId: user.id,
+      });
     });
     return this.roster(user, claseId);
+  }
+
+  /** Administración y Supervisión: estado de la asistencia de cada clase de una edición. */
+  async clasesDeEdicion(edicionId: number): Promise<ClaseAsistenciaView[]> {
+    await this.ediciones.get(edicionId);
+    const today = this.today();
+    const views: ClaseAsistenciaView[] = [];
+    for (const clase of await this.repository.clasesDeEdicion(edicionId)) {
+      const esperados = clase.requiereAsistencia ? (await this.repository.roster(clase.claseId)).length : 0;
+      const estado: ClaseEstadoAsistencia = !clase.requiereAsistencia
+        ? 'NO_REQUERIDA'
+        : clase.registrados > 0
+          ? 'CARGADA'
+          : clase.fecha < today
+            ? 'PENDIENTE'
+            : clase.fecha === today
+              ? 'HOY'
+              : 'FUTURA';
+      views.push({ clase, estado, registrados: clase.registrados, esperados });
+    }
+    return views;
+  }
+
+  /** Control de la carga: por profesor, las clases ya vencidas a las que todavía no se les tomó asistencia. */
+  async pendientes(): Promise<AsistenciaPendiente> {
+    const byProfesor = new Map<number, ProfesorPendiente>();
+    for (const clase of await this.repository.clasesSinAsistencia(this.today())) {
+      const esperados = (await this.repository.roster(clase.claseId)).length;
+      if (esperados === 0) continue;
+      const entry = byProfesor.get(clase.profesorId) ?? { profesorId: clase.profesorId, profesor: clase.profesor, pendientes: 0, desde: clase.fecha, clases: [] };
+      entry.pendientes += 1;
+      if (clase.fecha < entry.desde) entry.desde = clase.fecha;
+      entry.clases.push({
+        claseId: clase.claseId,
+        edicionId: clase.edicionId,
+        edicion: clase.edicion,
+        propuesta: clase.propuesta,
+        numero: clase.numero,
+        fecha: clase.fecha,
+        horaInicio: clase.horaInicio,
+        horaFin: clase.horaFin,
+        esperados,
+      });
+      byProfesor.set(clase.profesorId, entry);
+    }
+    const profesores = [...byProfesor.values()].sort((a, b) => b.pendientes - a.pendientes || a.desde.localeCompare(b.desde));
+    return { totalClases: profesores.reduce((sum, item) => sum + item.pendientes, 0), profesores };
   }
 
   misEdiciones(user: CurrentUser): Promise<ProfesorEdicion[]> {

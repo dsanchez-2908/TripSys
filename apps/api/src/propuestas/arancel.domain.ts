@@ -70,6 +70,38 @@ export function applyScholarship(amounts: number[], beca: Beca | null): number[]
   });
 }
 
+export const BECA_APLICA_A = ['TODO', 'MATRICULA', 'CUOTAS'] as const;
+export type BecaAplicaA = (typeof BECA_APLICA_A)[number];
+
+/** Descuento que decide quien evalúa una solicitud: porcentaje o monto fijo, y a qué partidas aplica. */
+export type BecaDecision = { porcentaje: number | null; monto: number | null; aplicaA: BecaAplicaA };
+
+/** Un descuento debe tener exactamente un criterio (porcentaje en (0,100] o monto > 0). */
+export function assertValidBecaDecision(decision: BecaDecision): void {
+  const hasPct = decision.porcentaje !== null;
+  const hasAmount = decision.monto !== null;
+  if (hasPct === hasAmount) throw new BadRequestException('Indicá un porcentaje o un monto de descuento (solo uno)');
+  if (hasPct && (decision.porcentaje! <= 0 || decision.porcentaje! > 100)) throw new BadRequestException('El porcentaje debe ser mayor a 0 y hasta 100');
+  if (hasAmount && decision.monto! <= 0) throw new BadRequestException('El monto de descuento debe ser mayor a 0');
+}
+
+/** Partidas a las que alcanza el descuento: matrícula (nº 0), cuotas y arancel único (resto) o todas. */
+export function isCoveredBy(aplicaA: BecaAplicaA, numero: number): boolean {
+  if (aplicaA === 'TODO') return true;
+  return aplicaA === 'MATRICULA' ? numero === 0 : numero !== 0;
+}
+
+/** Aplica el descuento solo a las partidas cubiertas; las demás conservan su importe. */
+export function applyBecaDecision<T extends { numero: number; importe: number }>(items: T[], decision: BecaDecision): T[] {
+  const covered = items.filter((item) => isCoveredBy(decision.aplicaA, item.numero));
+  const discounted = applyScholarship(
+    covered.map((item) => item.importe),
+    { porcentaje: decision.porcentaje, monto: decision.monto },
+  );
+  const byNumero = new Map(covered.map((item, index) => [item.numero, discounted[index]!]));
+  return items.map((item) => (byNumero.has(item.numero) ? { ...item, importe: byNumero.get(item.numero)! } : item));
+}
+
 function addMonths(isoDate: string, months: number, day: number): string {
   const [year, month] = isoDate.split('-').map(Number);
   const target = new Date(Date.UTC(year!, month! - 1 + months, 1));

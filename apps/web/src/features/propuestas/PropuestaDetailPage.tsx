@@ -145,6 +145,7 @@ export function PropuestaDetailPage({ id }: { id: number }) {
                       { label: 'Componentes', value: propuesta.cantidadComponentes },
                       { label: 'Descripción', value: propuesta.descripcion, wide: true },
                       { label: 'Requisitos', value: propuesta.requisitos, wide: true },
+                      { label: 'Requisitos de beca', value: propuesta.requisitosBeca ?? 'No ofrece becas', wide: true },
                       { label: 'Alta', value: formatDate(propuesta.createdAt) },
                     ]}
                   />

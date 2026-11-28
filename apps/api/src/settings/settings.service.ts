@@ -64,6 +64,13 @@ export class SettingsService {
 }
 
 function validateValue(setting: Setting, value: string): string | undefined {
+  const trimmed = value.trim();
+  if (setting.key === 'pago.cbu' && trimmed !== '' && !/^\d{22}$/.test(trimmed)) {
+    return 'el CBU tiene 22 dígitos, sin espacios ni guiones';
+  }
+  if (setting.key === 'pago.alias' && trimmed !== '' && !/^[A-Za-z0-9.-]{6,20}$/.test(trimmed)) {
+    return 'el alias tiene entre 6 y 20 caracteres: letras, números, puntos o guiones';
+  }
   if (setting.type === 'NUMERO' && (value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0)) {
     return 'debe ser un número mayor o igual a 0';
   }

@@ -27,6 +27,7 @@ type PropuestaRow = {
   dsModoInscripcion: Propuesta['modoInscripcion'];
   snRequiereAsistencia: number;
   dsRequisitos: string | null;
+  dsRequisitosBeca: string | null;
   snActivo: number;
   feAlta: string;
   nuComponentes: number;
@@ -159,6 +160,7 @@ function toColumns(input: Partial<PropuestaInput>): Record<string, unknown> {
   if (input.modoInscripcion !== undefined) columns.dsModoInscripcion = input.modoInscripcion;
   if (input.requiereAsistencia !== undefined) columns.snRequiereAsistencia = input.requiereAsistencia ? 1 : 0;
   if (input.requisitos !== undefined) columns.dsRequisitos = input.requisitos;
+  if (input.requisitosBeca !== undefined) columns.dsRequisitosBeca = input.requisitosBeca;
   if (input.activa !== undefined) columns.snActivo = input.activa ? 1 : 0;
   return columns;
 }
@@ -188,6 +190,7 @@ function toPropuesta(row: PropuestaRow): Propuesta {
     modoInscripcion: row.dsModoInscripcion,
     requiereAsistencia: row.snRequiereAsistencia === 1,
     requisitos: row.dsRequisitos,
+    requisitosBeca: row.dsRequisitosBeca ?? null,
     activa: row.snActivo === 1,
     cantidadComponentes: Number(row.nuComponentes),
     createdAt: toIso(row.feAlta)!,

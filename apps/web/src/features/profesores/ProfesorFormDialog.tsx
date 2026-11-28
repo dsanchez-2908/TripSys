@@ -7,6 +7,7 @@ import { FieldRow, FormModal } from '../../components/FormModal';
 import { FormTextField, ReadOnlyField } from '../../components/form/FormFields';
 import { PasswordField } from '../../components/form/PasswordField';
 import { emptyToNull } from '../../lib/forms';
+import { ProvisionalAccessNotice } from '../users/ProvisionalAccessNotice';
 import { useCreateProfesor, useUpdateProfesor } from './profesores.queries';
 import { createProfesorSchema, profesorLegajoSchema } from './profesores.schema';
 
@@ -86,11 +87,20 @@ function CreateBody({ open, onClose }: { open: boolean; onClose: () => void }) {
         </form.Field>
       </FieldRow>
       <form.Field name="email">
-        {(field) => <FormTextField field={field} label="Email" type="email" required />}
+        {(field) => (
+          <FormTextField
+            field={field}
+            label="Email"
+            type="email"
+            required
+            helperText="A este email llega la clave provisoria"
+          />
+        )}
       </form.Field>
       <form.Field name="especialidad">
         {(field) => <FormTextField field={field} label="Especialidad" />}
       </form.Field>
+      <ProvisionalAccessNotice />
     </FormModal>
   );
 }

@@ -1,31 +1,21 @@
-import Button from '@mui/material/Button';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import Stack from '@mui/material/Stack';
 import { useForm } from '@tanstack/react-form';
 import { createCallable } from 'react-call';
 import type { UserView } from '../../api/users';
-import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { notify } from '../../components/AppSnackbar';
 import { EXIT_ANIMATION_MS } from '../../components/ConfirmDialog';
-import Dialog from '../../components/Dialog';
 import { FormSelectField, FormTextField, ReadOnlyField } from '../../components/form/FormFields';
 import { PasswordField } from '../../components/form/PasswordField';
+import { FieldRow, FormModal } from '../../components/FormModal';
 import { ROLE_LABELS } from '../session/role-labels';
+import { ProvisionalAccessNotice } from './ProvisionalAccessNotice';
 import { useCreateUser, useUpdateUser } from './users.queries';
-import {
-  createUserSchema,
-  editUserSchema,
-  emailOrNull,
-  INTERNAL_ROLES,
-} from './users.schema';
+import { createUserSchema, editUserSchema, INTERNAL_ROLES } from './users.schema';
 
 type UserFormDialogProps = { user?: UserView };
 
 const ROLE_OPTIONS = INTERNAL_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }));
 
-function CreateUserForm({ onDone }: { onDone: () => void }) {
+function CreateBody({ open, onClose }: { open: boolean; onClose: () => void }) {
   const createUser = useCreateUser();
 
   const form = useForm({
@@ -38,131 +28,115 @@ function CreateUserForm({ onDone }: { onDone: () => void }) {
       provisionalPassword: '',
     },
     validators: { onChange: createUserSchema },
-    onSubmit: ({ value }) => {
-      const input = createUserSchema.parse(value);
-      createUser.mutate(
-        { ...input, email: emailOrNull(input.email) },
-        {
-          onSuccess: (created) => {
-            notify.success(`Usuario ${created.username} creado.`);
-            onDone();
-          },
+    onSubmit: ({ value }) =>
+      createUser.mutate(createUserSchema.parse(value), {
+        onSuccess: (created) => {
+          notify.success(`Usuario ${created.username} creado.`);
+          onClose();
         },
-      );
-    },
+      }),
   });
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        form.handleSubmit();
-      }}
+    <FormModal
+      open={open}
+      title="Nuevo usuario interno"
+      submitLabel="Crear usuario"
+      onClose={onClose}
+      onSubmit={() => form.handleSubmit()}
+      pending={createUser.isPending}
+      error={createUser.error}
     >
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <form.Field name="username">
-            {(field) => (
-              <FormTextField field={field} label="Usuario" required autoFocus autoComplete="off" />
-            )}
-          </form.Field>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <form.Field name="nombre">
-              {(field) => <FormTextField field={field} label="Nombre" required />}
-            </form.Field>
-            <form.Field name="apellido">
-              {(field) => <FormTextField field={field} label="Apellido" required />}
-            </form.Field>
-          </Stack>
-          <form.Field name="email">
-            {(field) => <FormTextField field={field} label="Email" type="email" />}
-          </form.Field>
-          <form.Field name="role">
-            {(field) => <FormSelectField field={field} label="Rol" required options={ROLE_OPTIONS} />}
-          </form.Field>
-          <form.Field name="provisionalPassword">
-            {(field) => (
-              <PasswordField
-                field={field}
-                label="Clave provisoria"
-                required
-                autoComplete="new-password"
-                helperText="El usuario deberá cambiarla en su primer ingreso"
-              />
-            )}
-          </form.Field>
-          <ApiErrorAlert error={createUser.error} />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button color="inherit" onClick={onDone}>
-          Cancelar
-        </Button>
-        <Button type="submit" variant="contained" disabled={createUser.isPending}>
-          Crear usuario
-        </Button>
-      </DialogActions>
-    </form>
+      <form.Field name="username">
+        {(field) => <FormTextField field={field} label="Usuario" required autoFocus autoComplete="off" />}
+      </form.Field>
+      <FieldRow>
+        <form.Field name="nombre">
+          {(field) => <FormTextField field={field} label="Nombre" required />}
+        </form.Field>
+        <form.Field name="apellido">
+          {(field) => <FormTextField field={field} label="Apellido" required />}
+        </form.Field>
+      </FieldRow>
+      <form.Field name="email">
+        {(field) => (
+          <FormTextField
+            field={field}
+            label="Email"
+            type="email"
+            required
+            helperText="A este email llega la clave provisoria"
+          />
+        )}
+      </form.Field>
+      <form.Field name="role">
+        {(field) => <FormSelectField field={field} label="Rol" required options={ROLE_OPTIONS} />}
+      </form.Field>
+      <form.Field name="provisionalPassword">
+        {(field) => (
+          <PasswordField
+            field={field}
+            label="Clave provisoria"
+            required
+            autoComplete="new-password"
+            helperText="El usuario deberá cambiarla en su primer ingreso"
+          />
+        )}
+      </form.Field>
+      <ProvisionalAccessNotice />
+    </FormModal>
   );
 }
 
-function EditUserForm({ user, onDone }: { user: UserView; onDone: () => void }) {
+function EditBody({
+  user,
+  open,
+  onClose,
+}: {
+  user: UserView;
+  open: boolean;
+  onClose: () => void;
+}) {
   const updateUser = useUpdateUser();
 
   const form = useForm({
     defaultValues: { nombre: user.nombre, apellido: user.apellido, email: user.email ?? '' },
     validators: { onChange: editUserSchema },
-    onSubmit: ({ value }) => {
-      const input = editUserSchema.parse(value);
+    onSubmit: ({ value }) =>
       updateUser.mutate(
-        { id: user.id, input: { ...input, email: emailOrNull(input.email) } },
+        { id: user.id, input: editUserSchema.parse(value) },
         {
           onSuccess: () => {
             notify.success('Usuario actualizado.');
-            onDone();
+            onClose();
           },
         },
-      );
-    },
+      ),
   });
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        form.handleSubmit();
-      }}
+    <FormModal
+      open={open}
+      title="Editar usuario"
+      submitLabel="Guardar"
+      onClose={onClose}
+      onSubmit={() => form.handleSubmit()}
+      pending={updateUser.isPending}
+      error={updateUser.error}
     >
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <ReadOnlyField label="Usuario" value={user.username} />
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <form.Field name="nombre">
-              {(field) => <FormTextField field={field} label="Nombre" required autoFocus />}
-            </form.Field>
-            <form.Field name="apellido">
-              {(field) => <FormTextField field={field} label="Apellido" required />}
-            </form.Field>
-          </Stack>
-          <form.Field name="email">
-            {(field) => <FormTextField field={field} label="Email" type="email" />}
-          </form.Field>
-          <ApiErrorAlert error={updateUser.error} />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button color="inherit" onClick={onDone}>
-          Cancelar
-        </Button>
-        <Button type="submit" variant="contained" disabled={updateUser.isPending}>
-          Guardar
-        </Button>
-      </DialogActions>
-    </form>
+      <ReadOnlyField label="Usuario" value={user.username} />
+      <FieldRow>
+        <form.Field name="nombre">
+          {(field) => <FormTextField field={field} label="Nombre" required autoFocus />}
+        </form.Field>
+        <form.Field name="apellido">
+          {(field) => <FormTextField field={field} label="Apellido" required />}
+        </form.Field>
+      </FieldRow>
+      <form.Field name="email">
+        {(field) => <FormTextField field={field} label="Email" type="email" required />}
+      </form.Field>
+    </FormModal>
   );
 }
 
@@ -170,13 +144,9 @@ function EditUserForm({ user, onDone }: { user: UserView; onDone: () => void }) 
  * Alta (sin `user`) o edición (con `user`) de un usuario interno.
  * Se abre con `UserFormDialog.call({ user })`; su `<UserFormDialog />` (Root) va en la página.
  */
-export const UserFormDialog = createCallable<UserFormDialogProps, void>(({ call, user }) => (
-  <Dialog open={!call.ended} onClose={() => call.end()} fullWidth maxWidth="sm">
-    <DialogTitle>{user ? 'Editar usuario' : 'Nuevo usuario'}</DialogTitle>
-    {user ? (
-      <EditUserForm user={user} onDone={() => call.end()} />
-    ) : (
-      <CreateUserForm onDone={() => call.end()} />
-    )}
-  </Dialog>
-), EXIT_ANIMATION_MS);
+export const UserFormDialog = createCallable<UserFormDialogProps, void>(({ call, user }) =>
+  user ? (
+    <EditBody user={user} open={!call.ended} onClose={() => call.end()} />
+  ) : (
+    <CreateBody open={!call.ended} onClose={() => call.end()} />
+  ), EXIT_ANIMATION_MS);

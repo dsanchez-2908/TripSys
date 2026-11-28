@@ -1,5 +1,5 @@
 import type { EmailMessage } from '../notifications/email.js';
-import type { Pago } from './pagos.repository.js';
+import type { Pago, SolicitudFactura } from './pagos.repository.js';
 
 const money = (value: number): string => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(value);
 const date = (iso: string): string => iso.split('-').reverse().join('/');
@@ -52,4 +52,15 @@ export function buildPagoRechazadoEmail(pago: Pago, motivo: string, recipient: s
 <p><b>Motivo:</b> ${escape(motivo)}</p>
 <p style="color:#55534e">Podés volver a informar el pago desde tu portal.</p></div>`;
   return { to: [recipient], subject: `Tu pago de ${pago.propuesta} fue rechazado`, text, html };
+}
+
+export function buildFacturaDisponibleEmail(factura: SolicitudFactura, link: string, recipient: string, replaced: boolean): EmailMessage {
+  const subject = replaced ? `Actualizamos tu factura de ${factura.propuesta}` : `Tu factura de ${factura.propuesta} ya está disponible`;
+  const text = `Hola ${factura.alumno}:\n\n${replaced ? 'Actualizamos' : 'Ya generamos'} la factura de tu pago de ${money(factura.importe)} del ${date(factura.fechaPago)} (${factura.propuesta} · ${factura.edicion}).\n\nPodés verla y descargarla desde "Mis pagos":\n${link}`;
+  const html = `<div style="font-family:Poppins,Arial,sans-serif;color:#0a0a0a;max-width:560px">
+<h2 style="color:#0a4c8f;margin:0 0 12px">${replaced ? 'Actualizamos tu factura' : 'Tu factura ya está disponible'}</h2>
+<p>${replaced ? 'Actualizamos' : 'Ya generamos'} la factura de tu pago de <b>${escape(money(factura.importe))}</b> del ${escape(date(factura.fechaPago))} correspondiente a <b>${escape(factura.propuesta)}</b> · ${escape(factura.edicion)}.</p>
+<p style="margin:20px 0"><a href="${escape(link)}" style="background:#0061b2;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:500">Ver y descargar la factura</a></p>
+<p style="color:#55534e;font-size:12px">Ingresá a tu portal, sección Mis pagos.</p></div>`;
+  return { to: [recipient], subject, text, html };
 }

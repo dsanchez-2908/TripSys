@@ -12,7 +12,16 @@ export type ClaseContext = {
   horaInicio: string;
   horaFin: string;
   tema: string | null;
+  profesor: string;
+  /** Clase virtual: links de videollamada para el profesor y para los alumnos. */
+  esVirtual: boolean;
+  linkProfesor: string | null;
+  linkAlumnos: string | null;
+  /** Cantidad de alumnos con asistencia ya cargada (0 = la clase todavía no tiene asistencia). */
+  registrados: number;
 };
+
+export type ClasePendiente = ClaseContext;
 
 export type RosterEntry = {
   inscripcionId: number;
@@ -75,4 +84,8 @@ export abstract class AsistenciaRepository {
   abstract resumenEdicion(edicionId: number): Promise<StudentAttendanceRow[]>;
   abstract asistenciasDeAlumno(alumnoId: number): Promise<AsistenciaAlumno[]>;
   abstract clasesDictadasPorEdicion(today: string): Promise<Map<number, number>>;
+  /** Todas las clases de la edición con la cantidad de alumnos que ya tienen asistencia. */
+  abstract clasesDeEdicion(edicionId: number): Promise<ClaseContext[]>;
+  /** Clases ya vencidas (antes de hoy) de propuestas que exigen asistencia y sin ningún registro cargado. */
+  abstract clasesSinAsistencia(today: string): Promise<ClasePendiente[]>;
 }

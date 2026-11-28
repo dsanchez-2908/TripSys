@@ -40,7 +40,7 @@ export function ProximasClasesPage({ limite }: { limite: number }) {
       </Stack>
       <Paper sx={{ overflow: 'hidden' }}>
         {clases.length === 0 ? (
-          <EmptyState>No tenés clases próximas.</EmptyState>
+          <EmptyState>No tenés clases pendientes de tomar asistencia.</EmptyState>
         ) : (
           <ClaseList>
             {clases.map((clase) => (

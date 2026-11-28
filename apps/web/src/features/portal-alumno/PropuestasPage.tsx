@@ -5,7 +5,7 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { CalendarDays, Clock, Laptop, Users, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { PropuestaDisponible } from '../../api/portal-alumno';
@@ -13,24 +13,20 @@ import { LinkButton } from '../../components/LinkButton';
 import { EmptyState } from '../../components/Section';
 import { formatDate } from '../../lib/format';
 import { propuestasQueryOptions } from './alumno.queries';
+import { SolicitarBecaDialog, useSolicitarBecaFlow } from './beca-flow';
+import { CupoChip } from './CupoChip';
 import { EnrolledDialog, useEnrollFlow } from './enroll-flow';
-import { ACCION_HINT, arancelSummary } from './portal-alumno.rules';
+import { ACCION_HINT, arancelSummary, becaTargetOf } from './portal-alumno.rules';
 
 export function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', color: 'text.secondary' }}>
       <Box sx={{ pt: '3px', display: 'flex' }}>{icon}</Box>
-      <Typography sx={{ fontSize: 13, color: 'text.primary' }}>{children}</Typography>
+      <Typography component="div" sx={{ fontSize: 13, color: 'text.primary' }}>
+        {children}
+      </Typography>
     </Stack>
   );
-}
-
-export function cupoLabel(propuesta: PropuestaDisponible): string {
-  const base =
-    propuesta.disponibles > 0
-      ? `${propuesta.disponibles} de ${propuesta.cupoMaximo} lugares disponibles`
-      : 'Sin cupo disponible';
-  return propuesta.enEspera > 0 ? `${base} · ${propuesta.enEspera} en espera` : base;
 }
 
 type AccionButtonProps = {
@@ -72,7 +68,21 @@ export function AccionButton({ propuesta, pending, onEnroll, fullWidth }: Accion
 
 function PropuestaCard({ propuesta }: { propuesta: PropuestaDisponible }) {
   const { run, pending } = useEnrollFlow();
+  const { run: runBeca } = useSolicitarBecaFlow();
+  const navigate = useNavigate();
   const hint = ACCION_HINT[propuesta.accion];
+  const becaTarget = becaTargetOf(propuesta, undefined);
+
+  async function solicitarBeca() {
+    if (!becaTarget || !propuesta.requisitosBeca) return;
+    const sent = await runBeca({
+      propuesta: propuesta.propuesta,
+      edicion: propuesta.edicion,
+      requisitos: propuesta.requisitosBeca,
+      target: becaTarget,
+    });
+    if (sent) await navigate({ to: '/alumno/mis-propuestas' });
+  }
 
   return (
     <Paper sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -98,7 +108,9 @@ function PropuestaCard({ propuesta }: { propuesta: PropuestaDisponible }) {
           {formatDate(propuesta.inicio)} al {formatDate(propuesta.fin)} · inscripción hasta el{' '}
           {formatDate(propuesta.inscripcionHasta)}
         </Fact>
-        <Fact icon={<Users size={14} />}>{cupoLabel(propuesta)}</Fact>
+        <Fact icon={<Users size={14} />}>
+          <CupoChip cupo={propuesta.cupo} />
+        </Fact>
         <Fact icon={<Wallet size={14} />}>{arancelSummary(propuesta.arancel)}</Fact>
         {propuesta.modoInscripcion === 'FLEXIBLE' && (
           <Fact icon={<Laptop size={14} />}>Elegís los componentes que querés cursar</Fact>
@@ -122,7 +134,7 @@ function PropuestaCard({ propuesta }: { propuesta: PropuestaDisponible }) {
       {hint && (
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{hint}</Typography>
       )}
-      <Stack direction="row" spacing={1}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
         <LinkButton
           to="/alumno/propuestas/$edicionId"
           params={{ edicionId: propuesta.edicionId }}
@@ -131,6 +143,11 @@ function PropuestaCard({ propuesta }: { propuesta: PropuestaDisponible }) {
         >
           Ver detalle
         </LinkButton>
+        {becaTarget && (
+          <Button color="inherit" sx={{ flexShrink: 0 }} onClick={solicitarBeca}>
+            Solicitar beca
+          </Button>
+        )}
         <Box sx={{ flex: 1 }} />
         <AccionButton propuesta={propuesta} pending={pending} onEnroll={() => run(propuesta)} />
       </Stack>
@@ -165,6 +182,7 @@ export function PropuestasPage() {
         ))}
       </Box>
       <EnrolledDialog />
+      <SolicitarBecaDialog />
     </>
   );
 }

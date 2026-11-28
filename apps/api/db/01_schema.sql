@@ -400,3 +400,96 @@ CREATE TABLE IF NOT EXISTS TD_EMAILS (
   feEnvio DATETIME NULL,
   CONSTRAINT CK_EMAILS_ESTADO CHECK (dsEstado IN ('PENDIENTE','ENVIADO','ERROR','SIMULADO'))
 );
+
+-- ===== Ajustes post-demo (tablas nuevas) =====
+-- Una solicitud de beca por inscripción; el descuento lo define quien evalúa (porcentaje o monto, y a qué se aplica).
+CREATE TABLE IF NOT EXISTS TD_SOLICITUDES_BECA (
+  cdSolicitudBeca INT AUTO_INCREMENT PRIMARY KEY,
+  cdInscripcion INT NOT NULL UNIQUE,
+  cdAlumno INT NOT NULL,
+  dsDescripcion TEXT NOT NULL,
+  dsRequisitos TEXT NULL,
+  dsEstado VARCHAR(10) NOT NULL DEFAULT 'PENDIENTE',
+  cdBeca INT NULL,
+  nuPorcentaje DECIMAL(5,2) NULL,
+  nuMonto DECIMAL(12,2) NULL,
+  dsAplicaA VARCHAR(10) NULL,
+  dsMotivo VARCHAR(500) NULL,
+  cdUsuarioEvalua INT NULL,
+  feEvaluacion DATETIME NULL,
+  feAlta DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT CK_SOLBECA_ESTADO CHECK (dsEstado IN ('PENDIENTE','APROBADA','RECHAZADA','CANCELADA')),
+  CONSTRAINT CK_SOLBECA_APLICA CHECK (dsAplicaA IS NULL OR dsAplicaA IN ('TODO','MATRICULA','CUOTAS')),
+  CONSTRAINT CK_SOLBECA_APROBADA CHECK (dsEstado <> 'APROBADA' OR (((nuPorcentaje IS NULL) <> (nuMonto IS NULL)) AND dsAplicaA IS NOT NULL)),
+  CONSTRAINT CK_SOLBECA_RECHAZO CHECK (dsEstado <> 'RECHAZADA' OR dsMotivo IS NOT NULL),
+  CONSTRAINT FK_SOLBECA_INSC FOREIGN KEY (cdInscripcion) REFERENCES TD_INSCRIPCIONES (cdInscripcion),
+  CONSTRAINT FK_SOLBECA_ALUMNO FOREIGN KEY (cdAlumno) REFERENCES TD_ALUMNOS (cdAlumno),
+  CONSTRAINT FK_SOLBECA_BECA FOREIGN KEY (cdBeca) REFERENCES TD_BECAS (cdBeca),
+  CONSTRAINT FK_SOLBECA_USUARIO FOREIGN KEY (cdUsuarioEvalua) REFERENCES TD_USUARIOS (cdUsuario),
+  KEY IX_SOLBECA_ESTADO (dsEstado)
+);
+
+-- Enlaces de un solo uso para elegir una clave nueva (solo se guarda el hash del token).
+CREATE TABLE IF NOT EXISTS TD_RECUPERACIONES (
+  cdRecuperacion INT AUTO_INCREMENT PRIMARY KEY,
+  cdUsuario INT NOT NULL,
+  dsTokenHash CHAR(64) NOT NULL UNIQUE,
+  feVence DATETIME NOT NULL,
+  feUso DATETIME NULL,
+  feAlta DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT FK_RECUP_USUARIO FOREIGN KEY (cdUsuario) REFERENCES TD_USUARIOS (cdUsuario),
+  KEY IX_RECUP_USUARIO (cdUsuario, feAlta)
+);
+
+-- Pedidos de ayuda de quien no pudo recuperar su acceso por email: los atiende un Administrador.
+CREATE TABLE IF NOT EXISTS TD_SOLICITUDES_ACCESO (
+  cdSolicitudAcceso INT AUTO_INCREMENT PRIMARY KEY,
+  dsNombre VARCHAR(150) NOT NULL,
+  dsContacto VARCHAR(200) NOT NULL,
+  dsIdentificador VARCHAR(200) NULL,
+  dsMensaje VARCHAR(500) NULL,
+  dsEstado VARCHAR(10) NOT NULL DEFAULT 'PENDIENTE',
+  cdUsuarioObjetivo INT NULL,
+  cdUsuarioAtiende INT NULL,
+  feAtencion DATETIME NULL,
+  dsObservacion VARCHAR(300) NULL,
+  feAlta DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT CK_SOLACC_ESTADO CHECK (dsEstado IN ('PENDIENTE','ATENDIDA')),
+  CONSTRAINT FK_SOLACC_OBJETIVO FOREIGN KEY (cdUsuarioObjetivo) REFERENCES TD_USUARIOS (cdUsuario),
+  CONSTRAINT FK_SOLACC_ATIENDE FOREIGN KEY (cdUsuarioAtiende) REFERENCES TD_USUARIOS (cdUsuario)
+);
+-- GO
+
+-- Helper para migrar tablas existentes sin perder datos (MySQL no tiene ADD COLUMN IF NOT EXISTS).
+DROP PROCEDURE IF EXISTS SP_AGREGAR_COLUMNA;
+-- GO
+
+CREATE PROCEDURE SP_AGREGAR_COLUMNA(IN pTabla VARCHAR(64), IN pColumna VARCHAR(64), IN pDefinicion VARCHAR(500))
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = pTabla AND COLUMN_NAME = pColumna) THEN
+    SET @sqlAlter = CONCAT('ALTER TABLE `', pTabla, '` ADD COLUMN `', pColumna, '` ', pDefinicion);
+    PREPARE stmtAlter FROM @sqlAlter;
+    EXECUTE stmtAlter;
+    DEALLOCATE PREPARE stmtAlter;
+  END IF;
+END
+-- GO
+
+-- Plazo de la clave provisoria y motivo de un bloqueo automático.
+CALL SP_AGREGAR_COLUMNA('TD_USUARIOS', 'feClaveVence', 'DATETIME NULL');
+CALL SP_AGREGAR_COLUMNA('TD_USUARIOS', 'dsMotivoBloqueo', 'VARCHAR(30) NULL');
+-- Factura generada (archivo subido por Contaduría/Administración).
+CALL SP_AGREGAR_COLUMNA('TD_SOLICITUDES_FACTURA', 'dsArchivo', 'VARCHAR(300) NULL');
+CALL SP_AGREGAR_COLUMNA('TD_SOLICITUDES_FACTURA', 'dsArchivoNombre', 'VARCHAR(200) NULL');
+CALL SP_AGREGAR_COLUMNA('TD_SOLICITUDES_FACTURA', 'feArchivo', 'DATETIME NULL');
+-- Clases virtuales: un link para el profesor y otro para los alumnos.
+CALL SP_AGREGAR_COLUMNA('TD_CLASES', 'snVirtual', 'TINYINT(1) NOT NULL DEFAULT 0');
+CALL SP_AGREGAR_COLUMNA('TD_CLASES', 'dsLinkProfesor', 'VARCHAR(500) NULL');
+CALL SP_AGREGAR_COLUMNA('TD_CLASES', 'dsLinkAlumnos', 'VARCHAR(500) NULL');
+-- Requisitos de beca (texto libre) por propuesta y por edición; el de la edición prevalece.
+CALL SP_AGREGAR_COLUMNA('TD_PROPUESTAS', 'dsRequisitosBeca', 'TEXT NULL');
+CALL SP_AGREGAR_COLUMNA('TD_EDICIONES', 'dsRequisitosBeca', 'TEXT NULL');
+-- Importe original de la cuota cuando una beca la descontó.
+CALL SP_AGREGAR_COLUMNA('TD_CUOTAS', 'nuImporteOriginal', 'DECIMAL(12,2) NULL');
+-- GO

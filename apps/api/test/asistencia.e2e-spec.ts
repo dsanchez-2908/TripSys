@@ -32,36 +32,55 @@ describe('asistencia (e2e)', () => {
     return { presente: byName('Presente'), ausente: byName('Ausente'), justificada: byName('Ausente con justificación'), tarde: byName('Tarde') };
   };
 
-  it('el profesor toma asistencia de sus clases con una carga simple y las faltas llegan al legajo del alumno', async () => {
+  it('el profesor toma asistencia una sola vez, completa; Administración y Supervisión la corrigen y las faltas llegan al legajo', async () => {
     const s = await scenario();
     const e = await estados();
     const profesor = await t.sessionFor(s.profesorA.username);
 
     const roster = (await profesor.get(`/api/clases/${s.claseA.id}/asistencia`).expect(200)).body;
     expect(roster.alumnos).toHaveLength(2);
-    expect(roster.puedeTomarAsistencia).toBe(true);
+    expect(roster).toMatchObject({ puedeTomarAsistencia: true, asistenciaCargada: false });
 
     const [first, second] = roster.alumnos;
+    // La primera carga del profesor es definitiva: tiene que incluir a todos los alumnos.
     await profesor
       .put(`/api/clases/${s.claseA.id}/asistencia`)
-      .send({
-        registros: [
-          { inscripcionId: first.inscripcionId, estadoAsistenciaId: e.presente },
-          { inscripcionId: second.inscripcionId, estadoAsistenciaId: e.ausente, observacion: 'Sin aviso' },
-        ],
-      })
-      .expect(200);
-
-    // Se puede corregir: el segundo registro reemplaza al anterior.
-    const corrected = (
+      .send({ registros: [{ inscripcionId: first.inscripcionId, estadoAsistenciaId: e.presente }] })
+      .expect(400);
+    const saved = (
       await profesor
+        .put(`/api/clases/${s.claseA.id}/asistencia`)
+        .send({
+          registros: [
+            { inscripcionId: first.inscripcionId, estadoAsistenciaId: e.presente },
+            { inscripcionId: second.inscripcionId, estadoAsistenciaId: e.ausente, observacion: 'Sin aviso' },
+          ],
+        })
+        .expect(200)
+    ).body;
+    expect(saved).toMatchObject({ puedeTomarAsistencia: false, asistenciaCargada: true });
+
+    // Cargada la asistencia, el profesor ya no puede modificarla ni la clase se le ofrece de nuevo.
+    await profesor
+      .put(`/api/clases/${s.claseA.id}/asistencia`)
+      .send({ registros: [{ inscripcionId: second.inscripcionId, estadoAsistenciaId: e.justificada }, { inscripcionId: first.inscripcionId, estadoAsistenciaId: e.presente }] })
+      .expect(409);
+    const proximas = (await profesor.get('/api/mis-clases/proximas').expect(200)).body as { claseId: number }[];
+    expect(proximas.some((clase) => clase.claseId === s.claseA.id)).toBe(false);
+    expect(proximas.some((clase) => clase.claseId === s.claseFutura.id)).toBe(true);
+    const deEdicion = (await profesor.get(`/api/mis-ediciones/${s.edicion.id}/clases`).expect(200)).body as { claseId: number; registrados: number }[];
+    expect(deEdicion.find((clase) => clase.claseId === s.claseA.id)?.registrados).toBe(2);
+
+    // Administración corrige una fila y Supervisión otra.
+    const corrected = (
+      await admin
         .put(`/api/clases/${s.claseA.id}/asistencia`)
         .send({ registros: [{ inscripcionId: second.inscripcionId, estadoAsistenciaId: e.justificada }] })
         .expect(200)
     ).body;
     expect(corrected.alumnos.find((entry: { inscripcionId: number }) => entry.inscripcionId === second.inscripcionId).estadoAsistenciaId).toBe(e.justificada);
-
-    await profesor
+    const supervisor = await t.sessionFor('supervisor');
+    await supervisor
       .put(`/api/clases/${s.claseA.id}/asistencia`)
       .send({ registros: [{ inscripcionId: second.inscripcionId, estadoAsistenciaId: e.ausente }] })
       .expect(200);
@@ -73,6 +92,75 @@ describe('asistencia (e2e)', () => {
 
     const adminView = (await admin.get(`/api/alumnos/${second.alumnoId}/asistencias`).expect(200)).body;
     expect(adminView.porEdicion[0].faltas).toBe(1);
+  });
+
+  it('Administración y Supervisión ven las fechas sin asistencia por profesor y el estado de cada clase de la edición', async () => {
+    const s = await scenario();
+    const e = await estados();
+    const supervisor = await t.sessionFor('supervisor');
+    await t.sessionFor(s.profesorA.username).then((profesor) => profesor.get('/api/mis-ediciones').expect(200));
+    await (await t.sessionFor(s.profesorA.username)).get('/api/asistencia/pendientes').expect(403);
+
+    // Hoy es 10/03: la clase del 09/03 ya venció sin asistencia; la del 10/03 es de hoy y la del 20/03 es futura.
+    const antes = (await supervisor.get('/api/asistencia/pendientes').expect(200)).body as { totalClases: number; profesores: { profesorId: number; pendientes: number; clases: { claseId: number }[] }[] };
+    const delProfesor = antes.profesores.find((item) => item.profesorId === s.profesorA.id)!;
+    expect(delProfesor.pendientes).toBe(1);
+    expect(delProfesor.clases[0]!.claseId).toBe(s.claseA.id);
+    expect(antes.profesores.some((item) => item.profesorId === s.profesorB.id)).toBe(false);
+
+    const estadosClases = (await supervisor.get(`/api/ediciones/${s.edicion.id}/clases-asistencia`).expect(200)).body as { clase: { claseId: number }; estado: string; esperados: number }[];
+    expect(estadosClases.map((item) => [item.clase.claseId, item.estado])).toEqual([
+      [s.claseA.id, 'PENDIENTE'],
+      [s.claseB.id, 'HOY'],
+      [s.claseFutura.id, 'FUTURA'],
+    ]);
+    expect(estadosClases[0]!.esperados).toBe(2);
+
+    const roster = (await admin.get(`/api/clases/${s.claseA.id}/asistencia`)).body;
+    await admin
+      .put(`/api/clases/${s.claseA.id}/asistencia`)
+      .send({ registros: roster.alumnos.map((alumno: { inscripcionId: number }) => ({ inscripcionId: alumno.inscripcionId, estadoAsistenciaId: e.presente })) })
+      .expect(200);
+    const despues = (await supervisor.get('/api/asistencia/pendientes').expect(200)).body as { profesores: { profesorId: number }[] };
+    expect(despues.profesores.some((item) => item.profesorId === s.profesorA.id)).toBe(false);
+    const cargada = (await supervisor.get(`/api/ediciones/${s.edicion.id}/clases-asistencia`)).body as { estado: string; registrados: number }[];
+    expect(cargada[0]).toMatchObject({ estado: 'CARGADA', registrados: 2 });
+  });
+
+  it('una clase virtual lleva un link para el profesor y otro para los alumnos, cada rol ve solo el suyo', async () => {
+    const s = await scenario();
+    const link = { esVirtual: true, linkProfesor: 'https://meet.example.com/profe-123', linkAlumnos: 'https://meet.example.com/alumnos-456' };
+    const base = { profesorId: s.profesorA.id, fecha: '2026-03-25', horaInicio: '18:00', horaFin: '20:00' };
+
+    await admin.post(`/api/ediciones/${s.edicion.id}/clases`).send({ ...base, esVirtual: true }).expect(400);
+    await admin.post(`/api/ediciones/${s.edicion.id}/clases`).send({ ...base, esVirtual: true, linkProfesor: 'https://meet.example.com/a', linkAlumnos: null }).expect(400);
+    await admin.post(`/api/ediciones/${s.edicion.id}/clases`).send({ ...base, ...link, linkAlumnos: 'http://inseguro.example.com' }).expect(400);
+    await admin.post(`/api/ediciones/${s.edicion.id}/clases`).send({ ...base, ...link, linkAlumnos: 'no es un link' }).expect(400);
+    const clase = (await admin.post(`/api/ediciones/${s.edicion.id}/clases`).send({ ...base, ...link }).expect(201)).body;
+    expect(clase).toMatchObject(link);
+
+    const profesor = await t.sessionFor(s.profesorA.username);
+    const delProfesor = (await profesor.get(`/api/clases/${clase.id}/asistencia`).expect(200)).body.clase;
+    expect(delProfesor).toMatchObject(link);
+    const proximas = (await profesor.get('/api/mis-clases/proximas').expect(200)).body as { claseId: number; linkProfesor: string | null }[];
+    expect(proximas.find((item) => item.claseId === clase.id)?.linkProfesor).toBe(link.linkProfesor);
+
+    // Un alumno inscripto (cursada habilitada) ve el link de alumnos, nunca el del profesor.
+    const alumno = await t.sessionFor(s.alumnos[0]!.username);
+    const mis = (await alumno.get('/api/autogestion/mis-clases').expect(200)).body as { id: number; esVirtual: boolean; linkAlumnos: string | null }[];
+    const suya = mis.find((item) => item.id === clase.id)!;
+    expect(suya).toMatchObject({ esVirtual: true, linkAlumnos: link.linkAlumnos });
+    expect(JSON.stringify(mis)).not.toContain('profe-123');
+
+    // Un alumno que no está inscripto no recibe ningún link.
+    const ajeno = await t.sessionFor('alumno');
+    expect(((await ajeno.get('/api/autogestion/mis-clases').expect(200)).body as { id: number }[]).some((item) => item.id === clase.id)).toBe(false);
+    const detalle = JSON.stringify((await ajeno.get(`/api/autogestion/propuestas/${s.edicion.id}`).expect(200)).body);
+    expect(detalle).not.toContain('meet.example.com');
+
+    // Pasar a presencial borra los links.
+    const presencial = (await admin.patch(`/api/clases/${clase.id}`).send({ esVirtual: false }).expect(200)).body;
+    expect(presencial).toMatchObject({ esVirtual: false, linkProfesor: null, linkAlumnos: null });
   });
 
   it('un profesor solo accede a sus ediciones, clases y alumnos', async () => {
@@ -101,7 +189,7 @@ describe('asistencia (e2e)', () => {
     await alumno.get('/api/mis-ediciones').expect(403);
   });
 
-  it('no se toma asistencia de una clase futura ni de alumnos ajenos a la clase, y Supervisión solo lee', async () => {
+  it('no se toma asistencia de una clase futura ni de alumnos ajenos a la clase', async () => {
     const s = await scenario();
     const e = await estados();
     const profesor = await t.sessionFor(s.profesorA.username);
@@ -118,10 +206,7 @@ describe('asistencia (e2e)', () => {
 
     const supervisor = await t.sessionFor('supervisor');
     await supervisor.get(`/api/clases/${s.claseA.id}/asistencia`).expect(200);
-    await supervisor
-      .put(`/api/clases/${s.claseA.id}/asistencia`)
-      .send({ registros: [{ inscripcionId: roster.alumnos[0].inscripcionId, estadoAsistenciaId: e.presente }] })
-      .expect(403);
+    await (await t.sessionFor('contaduria')).put(`/api/clases/${s.claseA.id}/asistencia`).send({ registros: [{ inscripcionId: roster.alumnos[0].inscripcionId, estadoAsistenciaId: e.presente }] }).expect(403);
   });
 
   it('el resumen por edición calcula faltas y porcentaje; los alumnos sin cursada habilitada no figuran en la clase', async () => {

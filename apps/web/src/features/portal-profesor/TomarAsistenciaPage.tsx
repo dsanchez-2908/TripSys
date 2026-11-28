@@ -11,11 +11,13 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { CheckCheck, MessageSquarePlus, MessageSquareText } from 'lucide-react';
 import { useState } from 'react';
 import type { EstadoAsistencia, RosterEntry } from '../../api/portal-profesor';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { notify } from '../../components/AppSnackbar';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { LinkButton } from '../../components/LinkButton';
 import { StateChip, type Tone } from '../../components/StateChip';
 import { formatDate } from '../../lib/format';
@@ -26,6 +28,7 @@ import {
   isAusente,
   presenteEstado,
 } from './asistencia.rules';
+import { ClaseVirtualAcciones } from './ClaseVirtualAcciones';
 import {
   estadosAsistenciaQueryOptions,
   rosterQueryOptions,
@@ -62,15 +65,24 @@ type StudentRowProps = {
   value: number | null;
   note: string;
   disabled: boolean;
+  /** Resalta al alumno sin estado cuando se intentó guardar. */
+  missing: boolean;
   onChange: (estadoId: number | null) => void;
   onNote: (note: string) => void;
 };
 
-function StudentRow({ entry, estados, value, note, disabled, onChange, onNote }: StudentRowProps) {
+function StudentRow({ entry, estados, value, note, disabled, missing, onChange, onNote }: StudentRowProps) {
   const [open, setOpen] = useState(note !== '');
 
   return (
-    <Box sx={{ px: { xs: 1.5, sm: 2.5 }, py: 1.5 }}>
+    <Box
+      sx={{
+        px: { xs: 1.5, sm: 2.5 },
+        py: 1.5,
+        borderLeft: 3,
+        borderColor: missing ? 'error.main' : 'transparent',
+      }}
+    >
       <Stack spacing={1.25}>
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
           <Box sx={{ minWidth: 0 }}>
@@ -111,6 +123,11 @@ function StudentRow({ entry, estados, value, note, disabled, onChange, onNote }:
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
+        {missing && (
+          <Typography role="alert" sx={{ fontSize: 12, color: 'error.main' }}>
+            Marcá el estado de {entry.alumno}.
+          </Typography>
+        )}
         <Collapse in={open} unmountOnExit>
           <TextField
             fullWidth
@@ -132,11 +149,17 @@ export function TomarAsistenciaPage({ claseId }: { claseId: number }) {
   const { data: roster } = useSuspenseQuery(rosterQueryOptions(claseId));
   const { data: catalogo } = useSuspenseQuery(estadosAsistenciaQueryOptions);
   const save = useSaveAsistencia(claseId);
+  const navigate = useNavigate();
+  const [triedToSave, setTriedToSave] = useState(false);
 
   // Orden del catálogo por id: Presente, Ausente, Ausente con justificación, Tarde.
   const estados = catalogo.filter((estado) => estado.activo).sort((a, b) => a.id - b.id);
   const { clase, alumnos } = roster;
-  const blocked = bloqueoAsistencia(clase, roster.puedeTomarAsistencia);
+  const blocked = bloqueoAsistencia(clase, roster.puedeTomarAsistencia, roster.asistenciaCargada);
+  // Ya cargada y sin permiso para corregir: se consulta, no se edita.
+  const soloLectura = roster.asistenciaCargada && !roster.puedeTomarAsistencia;
+  // La primera carga es definitiva y el API exige a todos los alumnos de la clase.
+  const primeraCarga = !roster.asistenciaCargada;
 
   const [marks, setMarks] = useState<Marks>(() =>
     Object.fromEntries(alumnos.map((entry) => [entry.inscripcionId, entry.estadoAsistenciaId])),
@@ -161,14 +184,33 @@ export function TomarAsistenciaPage({ claseId }: { claseId: number }) {
     setMarks((current) => ({ ...current, [entry.inscripcionId]: next }));
   }
 
-  function guardar() {
+  async function guardar() {
+    if (primeraCarga && sinMarcar > 0) {
+      setTriedToSave(true);
+      notify.error(
+        `Marcá el estado de todos los alumnos antes de guardar (${sinMarcar} sin marcar).`,
+      );
+      return;
+    }
+    if (primeraCarga) {
+      const ok = await ConfirmDialog.call({
+        title: 'Guardar asistencia',
+        message: 'Una vez guardada la asistencia no podrás modificarla. ¿Querés guardarla?',
+        confirmLabel: 'Guardar',
+      });
+      if (!ok) return;
+    }
     const registros = marked.map((entry) => ({
       inscripcionId: entry.inscripcionId,
       estadoAsistenciaId: marks[entry.inscripcionId]!,
       observacion: notes[entry.inscripcionId]?.trim() || null,
     }));
     save.mutate(registros, {
-      onSuccess: () => notify.success('Asistencia guardada.'),
+      onSuccess: () => {
+        notify.success('Asistencia guardada.');
+        // La clase ya no figura entre las pendientes: se vuelve a la lista.
+        void navigate({ to: '/profesor/clases' });
+      },
       onError: (error) => notify.error(error.message),
     });
   }
@@ -188,10 +230,21 @@ export function TomarAsistenciaPage({ claseId }: { claseId: number }) {
             Clase {clase.numero} · {formatDate(clase.fecha)} · {formatHours(clase.horaInicio, clase.horaFin)}
           </Typography>
           {clase.tema && <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{clase.tema}</Typography>}
+          {clase.esVirtual && (
+            <Stack direction="row" spacing={1} sx={{ pt: 1, alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
+              <StateChip tone="info" label="Virtual" />
+              {!roster.asistenciaCargada && <ClaseVirtualAcciones clase={clase} />}
+            </Stack>
+          )}
         </Stack>
       </Paper>
 
       {blocked && <Alert severity="info">{blocked}</Alert>}
+      {!blocked && primeraCarga && alumnos.length > 0 && (
+        <Alert severity="info" icon={false}>
+          Marcá el estado de todos los alumnos. Una vez guardada la asistencia no podrás modificarla.
+        </Alert>
+      )}
       <ApiErrorAlert error={save.error} />
 
       {alumnos.length === 0 ? (
@@ -220,18 +273,20 @@ export function TomarAsistenciaPage({ claseId }: { claseId: number }) {
               <StateChip tone="error" label={`${ausentes} ausentes`} />
               {sinMarcar > 0 && <StateChip tone="neutral" label={`${sinMarcar} sin marcar`} />}
             </Stack>
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<CheckCheck size={16} />}
-              disabled={!!blocked || !presente}
-              onClick={() => {
-                if (!presente) return;
-                setMarks(Object.fromEntries(alumnos.map((entry) => [entry.inscripcionId, presente.id])));
-              }}
-            >
-              Marcar todos presentes
-            </Button>
+            {!soloLectura && (
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<CheckCheck size={16} />}
+                disabled={!!blocked || !presente}
+                onClick={() => {
+                  if (!presente) return;
+                  setMarks(Object.fromEntries(alumnos.map((entry) => [entry.inscripcionId, presente.id])));
+                }}
+              >
+                Marcar todos presentes
+              </Button>
+            )}
           </Stack>
           <Stack divider={<Box sx={{ borderTop: 1, borderColor: 'divider' }} />}>
             {alumnos.map((entry) => (
@@ -242,6 +297,7 @@ export function TomarAsistenciaPage({ claseId }: { claseId: number }) {
                 value={marks[entry.inscripcionId] ?? null}
                 note={notes[entry.inscripcionId] ?? ''}
                 disabled={!!blocked}
+                missing={triedToSave && primeraCarga && marks[entry.inscripcionId] == null}
                 onChange={(next) => setMark(entry, next)}
                 onNote={(note) => setNotes((current) => ({ ...current, [entry.inscripcionId]: note }))}
               />
@@ -270,15 +326,17 @@ export function TomarAsistenciaPage({ claseId }: { claseId: number }) {
         >
           Volver
         </LinkButton>
-        <Button
-          variant="contained"
-          size="large"
-          sx={{ flex: 1, maxWidth: 320 }}
-          disabled={!!blocked || marked.length === 0 || save.isPending}
-          onClick={guardar}
-        >
-          Guardar asistencia
-        </Button>
+        {!soloLectura && (
+          <Button
+            variant="contained"
+            size="large"
+            sx={{ flex: 1, maxWidth: 320 }}
+            disabled={!!blocked || (!primeraCarga && marked.length === 0) || save.isPending}
+            onClick={() => void guardar()}
+          >
+            Guardar asistencia
+          </Button>
+        )}
       </Paper>
     </Stack>
   );

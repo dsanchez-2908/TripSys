@@ -87,6 +87,8 @@ export const FOTO_URL = '/api/mi-legajo/foto';
 /* ---------- Propuestas disponibles e inscripciones ---------- */
 
 export type ModoInscripcion = 'CERRADA' | 'FLEXIBLE';
+/** El alumno no ve cantidades: solo si hay lugar o no. */
+export type Cupo = 'DISPONIBLE' | 'SIN_CUPO';
 export type AccionDisponible = 'INSCRIBIRME' | 'LISTA_ESPERA' | 'SIN_CUPO' | 'YA_INSCRIPTO';
 
 export type InscripcionEstado =
@@ -120,11 +122,10 @@ export type PropuestaDisponible = {
   inicio: string;
   fin: string;
   inscripcionHasta: string;
-  cupoMaximo: number;
-  disponibles: number;
-  enEspera: number;
+  cupo: Cupo;
   listaEspera: boolean;
   requisitos: string | null;
+  requisitosBeca: string | null;
   arancel: ArancelResumen | null;
   miInscripcion: { id: number; estado: InscripcionEstado } | null;
   accion: AccionDisponible;
@@ -138,15 +139,13 @@ export type Oferta = {
   obligatorio: boolean;
   inicio: string | null;
   fin: string | null;
-  cupoMaximo: number;
   listaEspera: boolean;
   requisitos: string | null;
   activo: boolean;
-  ocupados: number;
-  disponibles: number;
-  enEspera: number;
+  cupo: Cupo;
 };
 
+/** Clase del cronograma de una propuesta: sin links (solo `esVirtual`). */
 export type Clase = {
   id: number;
   edicionId: number;
@@ -160,6 +159,14 @@ export type Clase = {
   horaFin: string;
   tema: string | null;
   lugar: string | null;
+  esVirtual: boolean;
+};
+
+/** Próxima clase del alumno: trae el link para unirse cuando es virtual. */
+export type ClaseAlumno = Clase & {
+  linkAlumnos: string | null;
+  edicion: string;
+  propuesta: string;
 };
 
 export type DetallePropuesta = PropuestaDisponible & { componentes: Oferta[]; clases: Clase[] };
@@ -172,6 +179,8 @@ export type Cuota = {
   numero: number;
   concepto: string;
   importe: number;
+  /** Importe antes de la beca; null si no hubo descuento. */
+  importeOriginal: number | null;
   vencimiento: string;
   estado: 'PENDIENTE' | 'PAGADA' | 'ANULADA';
   condicion: CuotaCondicion;
@@ -187,6 +196,19 @@ export type SeleccionComponente = {
   componente: string;
   estado: ComponenteEstado;
   ordenEspera: number | null;
+};
+
+export type BecaEstado = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'CANCELADA';
+export type BecaAplicaA = 'TODO' | 'MATRICULA' | 'CUOTAS';
+
+/** `motivo`: motivo del rechazo, u observación si fue aprobada. */
+export type SolicitudBecaResumen = {
+  id: number;
+  estado: BecaEstado;
+  porcentaje: number | null;
+  monto: number | null;
+  aplicaA: BecaAplicaA | null;
+  motivo: string | null;
 };
 
 export type Inscripcion = {
@@ -213,6 +235,7 @@ export type Inscripcion = {
   motivoCierre: string | null;
   becaId: number | null;
   beca: string | null;
+  solicitudBeca: SolicitudBecaResumen | null;
 };
 
 export type MiInscripcion = Inscripcion & {
@@ -274,6 +297,9 @@ export type Pago = {
   createdAt: string;
   facturaId: number | null;
   facturaEstado: 'PENDIENTE' | 'GESTIONADA' | null;
+  facturaDisponible: boolean;
+  /** Importe de la cuota antes de la beca; null si no hubo descuento. */
+  cuotaImporteOriginal: number | null;
 };
 
 export type CuotaPendiente = {
@@ -282,6 +308,7 @@ export type CuotaPendiente = {
   numero: number;
   concepto: string;
   importe: number;
+  importeOriginal: number | null;
   vencimiento: string;
   edicionId: number;
   edicion: string;
@@ -333,6 +360,43 @@ export function informarPago(input: InformarPagoInput): Promise<Pago> {
 }
 
 export const comprobanteUrl = (pagoId: number) => `/api/mis-pagos/${pagoId}/comprobante`;
+
+export const facturaUrl = (pagoId: number) => `/api/mis-pagos/${pagoId}/factura`;
+
+export type DatosTransferencia = {
+  alias: string | null;
+  cbu: string | null;
+  titular: string | null;
+  banco: string | null;
+};
+
+export const getDatosTransferencia = () =>
+  apiFetch<DatosTransferencia>('/autogestion/datos-transferencia');
+
+/* ---------- Becas ---------- */
+
+export type SolicitudBeca = SolicitudBecaResumen & {
+  inscripcionId: number;
+  inscripcionEstado: InscripcionEstado;
+  edicionId: number;
+  edicion: string;
+  propuesta: string;
+  descripcion: string;
+  createdAt: string;
+};
+
+export const solicitarBeca = (edicionId: number, descripcion: string) =>
+  apiFetch<SolicitudBeca>('/autogestion/becas', { method: 'POST', body: { edicionId, descripcion } });
+
+export const solicitarBecaDeInscripcion = (inscripcionId: number, descripcion: string) =>
+  apiFetch<SolicitudBeca>(`/mis-inscripciones/${inscripcionId}/beca`, {
+    method: 'POST',
+    body: { descripcion },
+  });
+
+/* ---------- Clases ---------- */
+
+export const listMisClases = () => apiFetch<ClaseAlumno[]>('/autogestion/mis-clases');
 
 /* ---------- Catálogos ---------- */
 

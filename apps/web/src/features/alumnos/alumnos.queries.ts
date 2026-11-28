@@ -1,6 +1,7 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   addNovedad,
+  type AlumnoFilter,
   type AlumnoPerfilInput,
   createAlumno,
   getAlumno,
@@ -18,8 +19,16 @@ import {
 
 export const alumnosQueryOptions = queryOptions({
   queryKey: ['alumnos'],
-  queryFn: listAlumnos,
+  queryFn: () => listAlumnos(),
 });
+
+/** Listado con búsqueda avanzada: el filtro va completo en la query key (filtra el servidor). */
+export const alumnosSearchQueryOptions = (filter: AlumnoFilter = {}) =>
+  queryOptions({
+    queryKey: ['alumnos', 'search', filter],
+    queryFn: () => listAlumnos(filter),
+    placeholderData: keepPreviousData,
+  });
 
 export const alumnoQueryOptions = (id: number) =>
   queryOptions({ queryKey: ['alumnos', id], queryFn: () => getAlumno(id) });

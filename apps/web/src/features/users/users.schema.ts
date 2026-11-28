@@ -5,12 +5,13 @@ export const INTERNAL_ROLES = ['ADMINISTRADOR', 'SUPERVISOR', 'CONTADURIA'] as c
 const requiredName = (label: string) =>
   z.string().trim().min(1, `${label} es obligatorio`).max(100, 'Máximo 100 caracteres');
 
-/** Vacío es válido (el email es opcional); si hay texto, debe ser un email. */
-const optionalEmail = z
+/** El mail es obligatorio: a ese email llega la clave provisoria. */
+const requiredEmail = z
   .string()
   .trim()
+  .min(1, 'El email es obligatorio')
   .max(200, 'Máximo 200 caracteres')
-  .refine((value) => value === '' || z.email().safeParse(value).success, 'Email inválido');
+  .pipe(z.email('Email inválido'));
 
 export const createUserSchema = z.object({
   username: z
@@ -22,7 +23,7 @@ export const createUserSchema = z.object({
     ),
   nombre: requiredName('El nombre'),
   apellido: requiredName('El apellido'),
-  email: optionalEmail,
+  email: requiredEmail,
   role: z.enum(INTERNAL_ROLES, 'Elegí un rol'),
   provisionalPassword: z.string().min(1, 'La clave provisoria es obligatoria'),
 });
@@ -30,12 +31,5 @@ export const createUserSchema = z.object({
 export const editUserSchema = z.object({
   nombre: requiredName('El nombre'),
   apellido: requiredName('El apellido'),
-  email: optionalEmail,
+  email: requiredEmail,
 });
-
-export const resetPasswordSchema = z.object({
-  provisionalPassword: z.string().min(1, 'La clave provisoria es obligatoria'),
-});
-
-/** El formulario guarda el email vacío como `''`; el API espera `null`. */
-export const emailOrNull = (email: string): string | null => email.trim() || null;

@@ -47,7 +47,29 @@ export type AlumnoPatch = Partial<{
   foto: string | null;
 }>;
 
-export type AlumnoFilter = { search?: string; estado?: AlumnoEstado };
+export type AlumnoFilter = {
+  /** Búsqueda rápida sobre nombre, apellido, documento, email y usuario. */
+  search?: string;
+  estado?: AlumnoEstado;
+  nombre?: string;
+  apellido?: string;
+  dni?: string;
+  email?: string;
+  usuario?: string;
+  telefono?: string;
+  localidad?: string;
+  provincia?: string;
+  pais?: string;
+  nacionalidad?: string;
+  genero?: string;
+  perfilCompleto?: boolean;
+  /** Fecha de alta (yyyy-MM-dd) desde / hasta, inclusive. */
+  altaDesde?: string;
+  altaHasta?: string;
+  /** Con alguna inscripción vigente en esa propuesta / edición. */
+  propuestaId?: number;
+  edicionId?: number;
+};
 
 export type AlumnoPerfil = {
   institucion: string | null;

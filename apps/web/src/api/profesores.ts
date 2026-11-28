@@ -1,4 +1,24 @@
 import { apiFetch } from './http';
+import { buildQuery } from './query';
+
+export type ProfesorFilter = {
+  /** Búsqueda rápida. */
+  search?: string;
+  activo?: boolean;
+  nombre?: string;
+  apellido?: string;
+  dni?: string;
+  email?: string;
+  telefono?: string;
+  usuario?: string;
+  especialidad?: string;
+  /** Fecha de alta (yyyy-MM-dd). */
+  altaDesde?: string;
+  altaHasta?: string;
+  /** Dicta clases en la propuesta/edición. */
+  propuestaId?: number;
+  edicionId?: number;
+};
 
 export type Profesor = {
   id: number;
@@ -29,8 +49,8 @@ export type UpdateProfesorInput = Partial<
   Pick<Profesor, 'nombre' | 'apellido' | 'dni' | 'email' | 'telefono' | 'especialidad' | 'activo'>
 >;
 
-export function listProfesores(): Promise<Profesor[]> {
-  return apiFetch<Profesor[]>('/profesores');
+export function listProfesores(filter: ProfesorFilter = {}): Promise<Profesor[]> {
+  return apiFetch<Profesor[]>(`/profesores${buildQuery(filter)}`);
 }
 
 export function createProfesor(input: CreateProfesorInput): Promise<Profesor> {

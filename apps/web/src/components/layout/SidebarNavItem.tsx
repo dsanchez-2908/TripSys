@@ -1,6 +1,7 @@
 import ListItemButton from '@mui/material/ListItemButton';
 import Tooltip from '@mui/material/Tooltip';
 import { createLink } from '@tanstack/react-router';
+import { NavBadgeCount, NavBadgeDot } from './NavBadge';
 import type { NavItem } from './navigation';
 
 /** `ListItemButton` de MUI que navega con TanStack Router (marca el activo con `data-status`). */
@@ -38,8 +39,15 @@ export function SidebarNavItem({ item, collapsed, onNavigate }: SidebarNavItemPr
           },
         }}
       >
-        <Icon size={16} style={{ flexShrink: 0 }} />
+        {item.badge && collapsed ? (
+          <NavBadgeDot kind={item.badge}>
+            <Icon size={16} style={{ flexShrink: 0 }} />
+          </NavBadgeDot>
+        ) : (
+          <Icon size={16} style={{ flexShrink: 0 }} />
+        )}
         {!collapsed && <span>{item.label}</span>}
+        {!collapsed && item.badge && <NavBadgeCount kind={item.badge} />}
       </NavLink>
     </Tooltip>
   );

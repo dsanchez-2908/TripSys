@@ -4,7 +4,7 @@ import { createCallable } from 'react-call';
 import type { Clase, Oferta } from '../../api/ediciones';
 import { notify } from '../../components/AppSnackbar';
 import { EXIT_ANIMATION_MS } from '../../components/ConfirmDialog';
-import { FormDateField, FormSelectField, FormTextField } from '../../components/form/FormFields';
+import { FormDateField, FormSelectField, FormSwitchField, FormTextField } from '../../components/form/FormFields';
 import { FieldRow, FormModal } from '../../components/FormModal';
 import { emptyToNull, toId } from '../../lib/forms';
 import { profesoresQueryOptions } from '../profesores/profesores.queries';
@@ -34,6 +34,9 @@ function Body({ edicionId, clase, ofertas, open, onClose }: Props & { open: bool
       horaFin: clase?.horaFin.slice(0, 5) ?? '',
       tema: clase?.tema ?? '',
       lugar: clase?.lugar ?? '',
+      esVirtual: clase?.esVirtual ?? false,
+      linkProfesor: clase?.linkProfesor ?? '',
+      linkAlumnos: clase?.linkAlumnos ?? '',
     },
     validators: { onChange: claseSchema },
     onSubmit: ({ value }) => {
@@ -47,6 +50,9 @@ function Body({ edicionId, clase, ofertas, open, onClose }: Props & { open: bool
         horaFin: parsed.horaFin,
         tema: emptyToNull(parsed.tema),
         lugar: emptyToNull(parsed.lugar),
+        esVirtual: parsed.esVirtual,
+        linkProfesor: parsed.esVirtual ? emptyToNull(parsed.linkProfesor) : null,
+        linkAlumnos: parsed.esVirtual ? emptyToNull(parsed.linkAlumnos) : null,
       };
       const done = {
         onSuccess: () => {
@@ -113,6 +119,45 @@ function Body({ edicionId, clase, ofertas, open, onClose }: Props & { open: bool
         <form.Field name="tema">{(field) => <FormTextField field={field} label="Tema" />}</form.Field>
         <form.Field name="lugar">{(field) => <FormTextField field={field} label="Lugar" />}</form.Field>
       </FieldRow>
+      <form.Field name="esVirtual">
+        {(field) => (
+          <FormSwitchField
+            field={field}
+            label="Clase virtual"
+            helperText="Se dicta por videollamada: hay que cargar los links para el profesor y para los alumnos."
+          />
+        )}
+      </form.Field>
+      <form.Subscribe selector={(state) => state.values.esVirtual}>
+        {(esVirtual) =>
+          esVirtual && (
+            <FieldRow>
+              <form.Field name="linkProfesor">
+                {(field) => (
+                  <FormTextField
+                    field={field}
+                    label="Link de videollamada – Profesor"
+                    required
+                    placeholder="https://…"
+                    type="url"
+                  />
+                )}
+              </form.Field>
+              <form.Field name="linkAlumnos">
+                {(field) => (
+                  <FormTextField
+                    field={field}
+                    label="Link de videollamada – Alumnos"
+                    required
+                    placeholder="https://…"
+                    type="url"
+                  />
+                )}
+              </form.Field>
+            </FieldRow>
+          )
+        }
+      </form.Subscribe>
       <form.Field name="numero">
         {(field) => (
           <FormTextField

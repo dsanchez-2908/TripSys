@@ -6,7 +6,7 @@ import { EXIT_ANIMATION_MS } from '../../components/ConfirmDialog';
 import { FieldRow, FormModal } from '../../components/FormModal';
 import { FormTextField } from '../../components/form/FormFields';
 import { PasswordField } from '../../components/form/PasswordField';
-import { emptyToNull } from '../../lib/forms';
+import { ProvisionalAccessNotice } from '../users/ProvisionalAccessNotice';
 import { useCreateAlumno } from './alumnos.queries';
 import { createAlumnoSchema } from './alumnos.schema';
 
@@ -25,16 +25,13 @@ function Body({ open, onClose }: { open: boolean; onClose: () => void }) {
     validators: { onChange: createAlumnoSchema },
     onSubmit: ({ value }) => {
       const input = createAlumnoSchema.parse(value);
-      create.mutate(
-        { ...input, email: emptyToNull(input.email) },
-        {
-          onSuccess: (alumno) => {
-            notify.success(`Alumno ${alumno.apellido}, ${alumno.nombre} creado. Completá su legajo.`);
-            onClose();
-            void navigate({ to: '/admin/alumnos/$id', params: { id: alumno.id } });
-          },
+      create.mutate(input, {
+        onSuccess: (alumno) => {
+          notify.success(`Alumno ${alumno.apellido}, ${alumno.nombre} creado. Completá su legajo.`);
+          onClose();
+          void navigate({ to: '/admin/alumnos/$id', params: { id: alumno.id } });
         },
-      );
+      });
     },
   });
 
@@ -61,7 +58,15 @@ function Body({ open, onClose }: { open: boolean; onClose: () => void }) {
           {(field) => <FormTextField field={field} label="DNI" required />}
         </form.Field>
         <form.Field name="email">
-          {(field) => <FormTextField field={field} label="Email" type="email" />}
+          {(field) => (
+            <FormTextField
+              field={field}
+              label="Email"
+              type="email"
+              required
+              helperText="A este email llega la clave provisoria"
+            />
+          )}
         </form.Field>
       </FieldRow>
       <FieldRow>
@@ -80,6 +85,7 @@ function Body({ open, onClose }: { open: boolean; onClose: () => void }) {
           )}
         </form.Field>
       </FieldRow>
+      <ProvisionalAccessNotice />
     </FormModal>
   );
 }

@@ -5,17 +5,18 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { createLink } from '@tanstack/react-router';
-import { Check, X } from 'lucide-react';
-import type { Pago } from '../../api/pagos';
+import { Check, FileDown, X } from 'lucide-react';
+import { facturaUrl, type Pago } from '../../api/pagos';
 import { notify } from '../../components/AppSnackbar';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FieldList } from '../../components/FieldList';
 import { ReasonDialog } from '../../components/ReasonDialog';
 import { SectionCard } from '../../components/SectionCard';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import { BecaImporte } from '../becas/BecaImporte';
 import { detailTo } from '../session/backoffice';
 import { useMe } from '../session/session.queries';
-import { PagoEstadoChip } from '../status/StatusChips';
+import { FacturaEstadoChip, PagoEstadoChip } from '../status/StatusChips';
 import { ComprobanteViewer } from './ComprobanteViewer';
 import { facturasQueryOptions, useApprovePago, useRejectPago } from './pagos.queries';
 import { canValidatePago } from './pagos.rules';
@@ -30,27 +31,47 @@ function FacturaInfo({ pago }: { pago: Pago }) {
 
   return (
     <SectionCard title="Solicitud de factura">
-      {!factura ? (
-        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-          El alumno pidió factura. Los datos se muestran en la sección Facturas.
-        </Typography>
-      ) : (
-        <FieldList
-          items={[
-            { label: 'Razón social', value: factura.razonSocial },
-            { label: 'Documento', value: `${factura.tipoDocumento} ${factura.numeroDocumento}` },
-            { label: 'Condición fiscal', value: factura.condicionFiscal },
-            { label: 'Tipo de comprobante', value: factura.tipoComprobante },
-            { label: 'Domicilio fiscal', value: factura.domicilioFiscal, wide: true },
-            { label: 'Email de facturación', value: factura.emailFacturacion },
-            {
-              label: 'Estado',
-              value: factura.estado === 'GESTIONADA' ? 'Gestionada' : 'Pendiente de gestionar',
-            },
-            { label: 'Observación', value: factura.observacion, wide: true },
-          ]}
-        />
-      )}
+      <Stack spacing={2}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
+          <FacturaEstadoChip estado={pago.facturaEstado} />
+          {pago.facturaDisponible && (
+            <Button
+              size="small"
+              variant="outlined"
+              component="a"
+              href={facturaUrl(pago.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              startIcon={<FileDown size={14} />}
+            >
+              Ver / descargar factura
+            </Button>
+          )}
+        </Stack>
+        {!factura ? (
+          <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+            El alumno pidió factura. Los datos se muestran en la sección Facturas.
+          </Typography>
+        ) : (
+          <FieldList
+            items={[
+              { label: 'Razón social', value: factura.razonSocial },
+              { label: 'Documento', value: `${factura.tipoDocumento} ${factura.numeroDocumento}` },
+              { label: 'Condición fiscal', value: factura.condicionFiscal },
+              { label: 'Tipo de comprobante', value: factura.tipoComprobante },
+              { label: 'Domicilio fiscal', value: factura.domicilioFiscal, wide: true },
+              { label: 'Email de facturación', value: factura.emailFacturacion },
+              {
+                label: 'Archivo',
+                value: factura.archivoDisponible
+                  ? `${factura.archivoNombre ?? 'Factura'} · ${formatDate(factura.archivoAt)}`
+                  : 'Todavía no se subió',
+              },
+              { label: 'Observación', value: factura.observacion, wide: true },
+            ]}
+          />
+        )}
+      </Stack>
     </SectionCard>
   );
 }
@@ -102,8 +123,8 @@ export function PagoDetailPanel({ pago, onValidated }: PagoDetailPanelProps) {
     <Stack spacing={3}>
       <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <Stack spacing={0.5}>
-          <Typography sx={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>
-            {formatMoney(pago.importe)}
+          <Typography component="div" sx={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>
+            <BecaImporte importe={pago.importe} importeOriginal={pago.cuotaImporteOriginal} />
           </Typography>
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
             Pago #{pago.id}

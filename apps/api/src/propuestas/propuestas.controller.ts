@@ -24,6 +24,7 @@ const propuestaBase = {
   modoInscripcion: z.enum(['CERRADA', 'FLEXIBLE']),
   requiereAsistencia: z.boolean(),
   requisitos: nullableText(4000),
+  requisitosBeca: nullableText(4000),
   activa: z.boolean(),
 };
 
@@ -31,6 +32,7 @@ const createSchema = z.object({
   ...propuestaBase,
   descripcion: propuestaBase.descripcion.default(null),
   requisitos: propuestaBase.requisitos.default(null),
+  requisitosBeca: propuestaBase.requisitosBeca.default(null),
   modoInscripcion: propuestaBase.modoInscripcion.default('CERRADA'),
   requiereAsistencia: propuestaBase.requiereAsistencia.default(true),
   activa: propuestaBase.activa.default(true),

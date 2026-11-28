@@ -1,5 +1,6 @@
 import { apiFetch } from './http';
 import type { Inscripcion } from './inscripciones';
+import { buildQuery } from './query';
 
 export type AlumnoEstado = 'ACTIVO' | 'INACTIVO';
 
@@ -32,7 +33,7 @@ export type CreateAlumnoInput = {
   nombre: string;
   apellido: string;
   dni: string;
-  email: string | null;
+  email: string;
 };
 
 export type UpdateAlumnoInput = Partial<
@@ -106,8 +107,32 @@ export type AsistenciasDeAlumno = {
 export const alumnoPhotoUrl = (id: number, version?: string) =>
   `/api/alumnos/${id}/foto${version ? `?v=${encodeURIComponent(version)}` : ''}`;
 
-export function listAlumnos(): Promise<Alumno[]> {
-  return apiFetch<Alumno[]>('/alumnos');
+export type AlumnoFilter = {
+  /** Búsqueda rápida. */
+  search?: string;
+  estado?: AlumnoEstado;
+  nombre?: string;
+  apellido?: string;
+  dni?: string;
+  email?: string;
+  usuario?: string;
+  telefono?: string;
+  localidad?: string;
+  provincia?: string;
+  pais?: string;
+  nacionalidad?: string;
+  genero?: string;
+  perfilCompleto?: boolean;
+  /** Fecha de alta (yyyy-MM-dd). */
+  altaDesde?: string;
+  altaHasta?: string;
+  /** Con inscripción vigente en la propuesta/edición. */
+  propuestaId?: number;
+  edicionId?: number;
+};
+
+export function listAlumnos(filter: AlumnoFilter = {}): Promise<Alumno[]> {
+  return apiFetch<Alumno[]>(`/alumnos${buildQuery(filter)}`);
 }
 
 export function getAlumno(id: number): Promise<Alumno> {

@@ -13,7 +13,9 @@ import {
   type Promoted,
   SeatError,
   type SeatAssignment,
+  type SolicitudBecaResumen,
 } from './inscripciones.repository.js';
+import type { BecaDecision } from '../propuestas/arancel.domain.js';
 
 type Row = Record<string, unknown>;
 
@@ -108,6 +110,7 @@ export class KnexInscripcionesRepository extends InscripcionesRepository {
         nuCuota: cuota.numero,
         dsConcepto: cuota.concepto,
         nuImporte: cuota.importe,
+        nuImporteOriginal: cuota.importeOriginal ?? null,
         feVencimiento: cuota.vencimiento,
       })),
     );
@@ -131,6 +134,38 @@ export class KnexInscripcionesRepository extends InscripcionesRepository {
     await this.connection.current()('TD_CUOTAS').where({ cdInscripcion: inscripcionId, dsEstado: 'PENDIENTE' }).update({ dsEstado: 'ANULADA' });
   }
 
+  async discountCuota(id: number, importe: number): Promise<void> {
+    const db = this.connection.current();
+    await db('TD_CUOTAS')
+      .where({ cdCuota: id, dsEstado: 'PENDIENTE' })
+      .update({
+        nuImporteOriginal: db.raw('COALESCE(nuImporteOriginal, nuImporte)'),
+        nuImporte: importe,
+        dsEstado: importe <= 0 ? 'ANULADA' : 'PENDIENTE',
+      });
+  }
+
+  async approvedScholarship(inscripcionId: number): Promise<BecaDecision | null> {
+    const row = await this.connection.current()('TD_SOLICITUDES_BECA').where({ cdInscripcion: inscripcionId, dsEstado: 'APROBADA' }).first();
+    if (!row) return null;
+    return {
+      porcentaje: row.nuPorcentaje === null ? null : Number(row.nuPorcentaje),
+      monto: row.nuMonto === null ? null : Number(row.nuMonto),
+      aplicaA: row.dsAplicaA as BecaDecision['aplicaA'],
+    };
+  }
+
+  async restartReservation(id: number, reservaVence: Date | null): Promise<void> {
+    await this.connection
+      .current()('TD_INSCRIPCIONES')
+      .where({ cdInscripcion: id, dsEstado: 'PENDIENTE_PAGO' })
+      .update({ feReservaVence: reservaVence ? toDbDateTime(reservaVence) : null });
+  }
+
+  async cancelPendingScholarship(inscripcionId: number): Promise<void> {
+    await this.connection.current()('TD_SOLICITUDES_BECA').where({ cdInscripcion: inscripcionId, dsEstado: 'PENDIENTE' }).update({ dsEstado: 'CANCELADA' });
+  }
+
   async expiredReservations(now: Date): Promise<number[]> {
     const rows = await this.connection
       .current()('TD_INSCRIPCIONES as i')
@@ -138,6 +173,10 @@ export class KnexInscripcionesRepository extends InscripcionesRepository {
       .where('i.feReservaVence', '<=', toDbDateTime(now))
       .whereNotExists(
         this.connection.current()('TD_PAGOS as p').whereRaw('p.cdInscripcion = i.cdInscripcion').where('p.dsEstado', 'PENDIENTE').select(this.connection.current().raw('1')),
+      )
+      // Con una beca en evaluación la vacante queda reservada hasta que se resuelva.
+      .whereNotExists(
+        this.connection.current()('TD_SOLICITUDES_BECA as sb').whereRaw('sb.cdInscripcion = i.cdInscripcion').where('sb.dsEstado', 'PENDIENTE').select(this.connection.current().raw('1')),
       )
       .select('i.cdInscripcion');
     return rows.map((row) => row.cdInscripcion as number);
@@ -217,6 +256,7 @@ export class KnexInscripcionesRepository extends InscripcionesRepository {
       .join('TD_PROPUESTAS as p', 'p.cdPropuesta', 'e.cdPropuesta')
       .join('TD_TIPOS_PROPUESTA as t', 't.cdTipoPropuesta', 'p.cdTipoPropuesta')
       .leftJoin('TD_BECAS as b', 'b.cdBeca', 'i.cdBeca')
+      .leftJoin('TD_SOLICITUDES_BECA as sb', 'sb.cdInscripcion', 'i.cdInscripcion')
       .select(
         'i.*',
         'a.dsNombre',
@@ -231,6 +271,12 @@ export class KnexInscripcionesRepository extends InscripcionesRepository {
         'p.snRequiereAsistencia',
         't.dsTipoPropuesta',
         'b.dsBeca',
+        'sb.cdSolicitudBeca',
+        'sb.dsEstado as dsEstadoSolicitudBeca',
+        'sb.nuPorcentaje as nuBecaPorcentaje',
+        'sb.nuMonto as nuBecaMonto',
+        'sb.dsAplicaA as dsBecaAplicaA',
+        'sb.dsMotivo as dsBecaMotivo',
       );
   }
 
@@ -268,6 +314,17 @@ function toInscripcion(row: Row): Inscripcion {
     motivoCierre: (row.dsMotivoCierre as string | null) ?? null,
     becaId: (row.cdBeca as number | null) ?? null,
     beca: (row.dsBeca as string | null) ?? null,
+    solicitudBeca:
+      row.cdSolicitudBeca === null || row.cdSolicitudBeca === undefined
+        ? null
+        : {
+            id: row.cdSolicitudBeca as number,
+            estado: row.dsEstadoSolicitudBeca as SolicitudBecaResumen['estado'],
+            porcentaje: row.nuBecaPorcentaje === null ? null : Number(row.nuBecaPorcentaje),
+            monto: row.nuBecaMonto === null ? null : Number(row.nuBecaMonto),
+            aplicaA: (row.dsBecaAplicaA as SolicitudBecaResumen['aplicaA']) ?? null,
+            motivo: (row.dsBecaMotivo as string | null) ?? null,
+          },
   };
 }
 
@@ -280,6 +337,7 @@ function toCuota(row: Row): Cuota {
     importe: row.nuImporte as number,
     vencimiento: row.feVencimiento as string,
     estado: row.dsEstado as Cuota['estado'],
+    importeOriginal: row.nuImporteOriginal === null || row.nuImporteOriginal === undefined ? null : Number(row.nuImporteOriginal),
   };
 }
 

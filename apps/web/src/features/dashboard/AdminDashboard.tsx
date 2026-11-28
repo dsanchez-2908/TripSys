@@ -16,6 +16,11 @@ import {
   TwoColumns,
 } from './dashboard-parts';
 import { useDashboard } from './dashboard.queries';
+import {
+  AsistenciaPendientePanel,
+  BecasPendientesPanel,
+  ListaEsperaPanel,
+} from './dashboard-panels';
 
 export function AdminDashboard() {
   const me = useMe();
@@ -108,6 +113,12 @@ export function AdminDashboard() {
           />
         ))}
       </ListSection>
+
+      <TwoColumns>
+        <BecasPendientesPanel data={data.becasPendientes} base="/admin" />
+        <AsistenciaPendientePanel data={data.asistenciaPendiente} base="/admin" />
+      </TwoColumns>
+      <ListaEsperaPanel data={data.listaEspera} base="/admin" />
     </DashboardPage>
   );
 }

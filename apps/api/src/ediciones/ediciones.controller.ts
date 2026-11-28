@@ -17,6 +17,16 @@ const nullableText = (max: number) =>
     .nullable();
 const isoDate = z.iso.date();
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Usá el formato HH:mm');
+const videoLink = z.preprocess(
+  (value) => (value === '' ? null : value),
+  z
+    .string()
+    .trim()
+    .max(500)
+    .url('Ingresá un link válido')
+    .refine((value) => /^https:\/\//i.test(value), 'El link debe empezar con https://')
+    .nullable(),
+);
 
 const edicionFields = {
   nombre: z.string().trim().min(1).max(200),
@@ -28,12 +38,14 @@ const edicionFields = {
   inscripcionDesde: isoDate,
   inscripcionHasta: isoDate,
   requisitos: nullableText(4000),
+  requisitosBeca: nullableText(4000),
 };
 const createSchema = z.object({
   propuestaId: z.number().int().positive(),
   ...edicionFields,
   listaEspera: edicionFields.listaEspera.default(true),
   requisitos: edicionFields.requisitos.default(null),
+  requisitosBeca: edicionFields.requisitosBeca.default(null),
 });
 const updateSchema = z.object(edicionFields).partial();
 const estadoSchema = z.object({ estado: z.enum(EDICION_ESTADOS) });
@@ -66,6 +78,9 @@ const claseFields = {
   horaFin: time,
   tema: nullableText(200),
   lugar: nullableText(200),
+  esVirtual: z.boolean(),
+  linkProfesor: videoLink,
+  linkAlumnos: videoLink,
 };
 const claseCreateSchema = z.object({
   ...claseFields,
@@ -73,6 +88,9 @@ const claseCreateSchema = z.object({
   numero: claseFields.numero.optional(),
   tema: claseFields.tema.default(null),
   lugar: claseFields.lugar.default(null),
+  esVirtual: claseFields.esVirtual.default(false),
+  linkProfesor: videoLink.default(null),
+  linkAlumnos: videoLink.default(null),
 });
 const claseUpdateSchema = z.object(claseFields).partial();
 

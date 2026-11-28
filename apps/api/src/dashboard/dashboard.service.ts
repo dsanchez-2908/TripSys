@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AlumnosService } from '../alumnos/alumnos.service.js';
 import { AsistenciaService } from '../asistencia/asistencia.service.js';
 import { AutogestionService } from '../autogestion/autogestion.service.js';
+import { BecasService } from '../becas/becas.service.js';
 import { Clock, todayInArgentina } from '../common/clock.js';
 import { EdicionesService } from '../ediciones/ediciones.service.js';
 import { InscripcionesService } from '../inscripciones/inscripciones.service.js';
@@ -18,6 +19,7 @@ export class DashboardService {
     private readonly pagos: PagosService,
     private readonly asistencia: AsistenciaService,
     private readonly autogestion: AutogestionService,
+    private readonly becas: BecasService,
     private readonly clock: Clock,
   ) {}
 
@@ -46,6 +48,26 @@ export class DashboardService {
       pagosPendientesValidar: { total: pendientes.length, ultimos: pendientes.slice(0, 5) },
       edicionesConCupo: abiertas.slice(0, 8),
       edicionesConCupoTotal: abiertas.length,
+      ...(await this.controlPanels()),
+    };
+  }
+
+  /** Paneles de seguimiento que comparten Administración y Supervisión: asistencia sin cargar, becas por evaluar y lista de espera. */
+  private async controlPanels() {
+    const asistencia = await this.asistencia.pendientes();
+    const becas = await this.becas.list({ estado: 'PENDIENTE' });
+    const espera = await this.inscripciones.listaEsperaResumen();
+    return {
+      asistenciaPendiente: {
+        totalClases: asistencia.totalClases,
+        totalProfesores: asistencia.profesores.length,
+        profesores: asistencia.profesores.slice(0, 8).map(({ clases: _clases, ...resumen }) => resumen),
+      },
+      becasPendientes: { total: becas.length, ultimas: becas.slice(0, 5) },
+      listaEspera: {
+        totalAlumnos: espera.reduce((sum, item) => sum + item.totalEnEspera, 0),
+        propuestas: espera.slice(0, 8),
+      },
     };
   }
 
@@ -68,6 +90,7 @@ export class DashboardService {
         enEspera: edicion.enEspera,
       })),
       asistencia: await this.asistencia.resumenGeneral(),
+      ...(await this.controlPanels()),
     };
   }
 

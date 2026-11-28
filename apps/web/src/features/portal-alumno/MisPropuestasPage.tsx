@@ -20,11 +20,16 @@ import {
   useRemoveComponente,
   useSelectComponente,
 } from './alumno.queries';
+import { BecaAviso, BecaChip } from './BecaEstado';
+import { SolicitarBecaDialog, useSolicitarBecaFlow } from './beca-flow';
+import { ImporteConBeca } from './ImporteConBeca';
 import {
+  becaPendiente,
   COMPONENTE_BADGES,
-  CONDICION_BADGES,
+  cuotaBadge,
   cursadaMotivo,
   INSCRIPCION_BADGES,
+  puedeSolicitarBeca,
 } from './portal-alumno.rules';
 
 const VIGENTES = ['PENDIENTE_PAGO', 'CONFIRMADA'];
@@ -39,8 +44,12 @@ function EstadoInscripcion({ inscripcion }: { inscripcion: MiInscripcion }) {
 }
 
 function CuotasList({ inscripcion }: { inscripcion: MiInscripcion }) {
-  const cuotas = inscripcion.cuotas.filter((cuota) => cuota.estado !== 'ANULADA');
+  // Las anuladas solo se muestran cuando las cubrió una beca.
+  const cuotas = inscripcion.cuotas.filter(
+    (cuota) => cuota.estado !== 'ANULADA' || cuota.importeOriginal !== null,
+  );
   if (cuotas.length === 0) return null;
+  const bloqueada = becaPendiente(inscripcion);
 
   return (
     <Box>
@@ -57,15 +66,20 @@ function CuotasList({ inscripcion }: { inscripcion: MiInscripcion }) {
           >
             <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ fontSize: 14, fontWeight: 500 }}>
-                {cuota.concepto} · {formatMoney(cuota.importe)}
+                {cuota.concepto} ·{' '}
+                {cuota.estado === 'ANULADA' ? (
+                  <s>{formatMoney(cuota.importeOriginal)}</s>
+                ) : (
+                  <ImporteConBeca importe={cuota.importe} importeOriginal={cuota.importeOriginal} />
+                )}
               </Typography>
               <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                 Vence {formatDate(cuota.vencimiento)}
               </Typography>
             </Box>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-              <StateChip {...CONDICION_BADGES[cuota.condicion]} />
-              {cuota.estado === 'PENDIENTE' && (
+              <StateChip {...cuotaBadge(cuota)} />
+              {cuota.estado === 'PENDIENTE' && !bloqueada && (
                 <LinkButton
                   to="/alumno/pagos"
                   search={{ cuota: cuota.id }}
@@ -164,7 +178,7 @@ function Componentes({ inscripcion }: { inscripcion: MiInscripcion }) {
           </Typography>
           <Stack divider={<Box sx={{ borderTop: 1, borderColor: 'divider' }} />}>
             {disponibles.map((oferta) => {
-              const hayCupo = oferta.disponibles > 0;
+              const hayCupo = oferta.cupo === 'DISPONIBLE';
               const canJoin = hayCupo || oferta.listaEspera;
               return (
                 <Stack
@@ -177,9 +191,9 @@ function Componentes({ inscripcion }: { inscripcion: MiInscripcion }) {
                     <Typography sx={{ fontSize: 14, fontWeight: 500 }}>{oferta.componente}</Typography>
                     <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                       {hayCupo
-                        ? `${oferta.disponibles} de ${oferta.cupoMaximo} lugares disponibles`
+                        ? 'Lugares disponibles'
                         : oferta.listaEspera
-                          ? 'Sin cupo: podés anotarte en lista de espera'
+                          ? 'Sin cupo disponible: podés anotarte en la lista de espera'
                           : 'Sin cupo disponible'}
                     </Typography>
                   </Box>
@@ -223,10 +237,28 @@ function Componentes({ inscripcion }: { inscripcion: MiInscripcion }) {
 
 function InscripcionCard({ inscripcion }: { inscripcion: MiInscripcion }) {
   const navigate = useNavigate();
+  const { run: runBeca } = useSolicitarBecaFlow();
   const vencida = inscripcion.cuotas.some((cuota) => cuota.condicion === 'VENCIDA');
   const motivo = cursadaMotivo(inscripcion.estado, inscripcion.cursadaHabilitada, vencida);
   const flexible = inscripcion.modoInscripcion === 'FLEXIBLE';
   const hasCuotasPendientes = inscripcion.cuotas.some((cuota) => cuota.estado === 'PENDIENTE');
+  const bloqueada = becaPendiente(inscripcion);
+  const puedeBeca = puedeSolicitarBeca(inscripcion);
+  const detalle = useQuery({
+    ...propuestaQueryOptions(inscripcion.edicionId),
+    enabled: puedeBeca,
+  });
+  const requisitosBeca = puedeBeca ? (detalle.data?.requisitosBeca ?? null) : null;
+
+  function solicitarBeca() {
+    if (!requisitosBeca) return;
+    void runBeca({
+      propuesta: inscripcion.propuesta,
+      edicion: inscripcion.edicion,
+      requisitos: requisitosBeca,
+      target: { inscripcionId: inscripcion.id },
+    });
+  }
 
   return (
     <Paper sx={{ p: { xs: 2, sm: 2.5 } }}>
@@ -250,6 +282,7 @@ function InscripcionCard({ inscripcion }: { inscripcion: MiInscripcion }) {
           </Box>
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
             <EstadoInscripcion inscripcion={inscripcion} />
+            <BecaChip inscripcion={inscripcion} />
             {inscripcion.estado === 'CONFIRMADA' && (
               <StateChip
                 tone={inscripcion.cursadaHabilitada ? 'success' : 'error'}
@@ -259,7 +292,7 @@ function InscripcionCard({ inscripcion }: { inscripcion: MiInscripcion }) {
           </Stack>
         </Stack>
 
-        {inscripcion.estado === 'PENDIENTE_PAGO' && (
+        {inscripcion.estado === 'PENDIENTE_PAGO' && !bloqueada && (
           <Alert
             severity="warning"
             action={
@@ -285,10 +318,18 @@ function InscripcionCard({ inscripcion }: { inscripcion: MiInscripcion }) {
         )}
         {inscripcion.estado === 'LISTA_ESPERA' && (
           <Alert severity="info">
-            No había cupo: estás en lista de espera
+            Sin cupo disponible: estás en lista de espera
             {inscripcion.ordenEspera ? ` (posición ${inscripcion.ordenEspera})` : ''}. Si se libera un
             lugar, tu inscripción avanza automáticamente.
           </Alert>
+        )}
+        <BecaAviso inscripcion={inscripcion} />
+        {requisitosBeca && (
+          <Box>
+            <Button size="small" variant="outlined" onClick={solicitarBeca}>
+              Solicitar beca
+            </Button>
+          </Box>
         )}
         {motivo && <Alert severity="error">{motivo}</Alert>}
         {inscripcion.motivoCierre && ['CANCELADA', 'INCOMPLETA', 'FINALIZADA'].includes(inscripcion.estado) && (
@@ -330,6 +371,7 @@ export function MisPropuestasPage() {
       {inscripciones.map((inscripcion) => (
         <InscripcionCard key={inscripcion.id} inscripcion={inscripcion} />
       ))}
+      <SolicitarBecaDialog />
     </Stack>
   );
 }

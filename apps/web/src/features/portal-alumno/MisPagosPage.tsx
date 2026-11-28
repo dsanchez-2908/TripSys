@@ -8,17 +8,23 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import type { GridColDef } from '@mui/x-data-grid';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { FileText, Plus } from 'lucide-react';
+import { Download, FileText, Plus } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { type CuotaPendiente, type Pago, comprobanteUrl } from '../../api/portal-alumno';
+import {
+  type CuotaPendiente,
+  type Pago,
+  comprobanteUrl,
+  facturaUrl,
+} from '../../api/portal-alumno';
 import { DataTable } from '../../components/data-table/DataTable';
 import { PageActions } from '../../components/layout/PageActions';
 import { EmptyState, Section } from '../../components/Section';
 import { StateChip } from '../../components/StateChip';
 import { formatDate, formatMoney } from '../../lib/format';
-import { misPagosQueryOptions } from './alumno.queries';
+import { misInscripcionesQueryOptions, misPagosQueryOptions } from './alumno.queries';
+import { ImporteConBeca } from './ImporteConBeca';
 import { InformarPagoDialog } from './InformarPagoDialog';
-import { CONDICION_BADGES, PAGO_BADGES } from './portal-alumno.rules';
+import { becaPendiente, cuotaBadge, PAGO_BADGES } from './portal-alumno.rules';
 
 type MisPagosPageProps = {
   /** Inscripción cuya primera cuota se abre en el formulario al entrar (viene de «Informar pago»). */
@@ -26,9 +32,12 @@ type MisPagosPageProps = {
   cuotaId?: number;
 };
 
-/** Cuotas que se pueden informar: las que no tienen ya un pago esperando validación. */
-export function informables(cuotas: CuotaPendiente[]): CuotaPendiente[] {
-  return cuotas.filter((cuota) => !cuota.pagoEnValidacion);
+/** Inscripciones con la beca en evaluación: el API no deja informar pagos hasta que se resuelva. */
+type Bloqueadas = ReadonlySet<number>;
+
+/** Cuotas que se pueden informar: sin pago en validación ni beca en evaluación. */
+export function informables(cuotas: CuotaPendiente[], bloqueadas: Bloqueadas): CuotaPendiente[] {
+  return cuotas.filter((cuota) => !cuota.pagoEnValidacion && !bloqueadas.has(cuota.inscripcionId));
 }
 
 function ComprobanteLink({ pago }: { pago: Pago }) {
@@ -43,6 +52,35 @@ function ComprobanteLink({ pago }: { pago: Pago }) {
       <FileText size={14} aria-hidden /> Ver
     </Link>
   );
+}
+
+/** Factura del pago: archivo para ver o descargar, o el estado del trámite si todavía no está. */
+function FacturaCell({ pago }: { pago: Pago }) {
+  if (pago.facturaDisponible) {
+    return (
+      <Stack direction="row" spacing={1.5} sx={{ py: 0.5, flexWrap: 'wrap', rowGap: 0.5 }}>
+        <Link
+          href={facturaUrl(pago.id)}
+          target="_blank"
+          rel="noopener noreferrer"
+          sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+        >
+          <FileText size={14} aria-hidden /> Ver factura
+        </Link>
+        <Link
+          href={facturaUrl(pago.id)}
+          download
+          sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+        >
+          <Download size={14} aria-hidden /> Descargar factura
+        </Link>
+      </Stack>
+    );
+  }
+  if (pago.facturaEstado === 'PENDIENTE') return <StateChip tone="warning" label="Factura en trámite" />;
+  // Gestionada sin archivo: solicitudes anteriores a que Contaduría subiera la factura.
+  if (pago.facturaEstado === 'GESTIONADA') return <StateChip tone="success" label="Factura emitida" />;
+  return <Typography sx={{ color: 'text.secondary' }}>—</Typography>;
 }
 
 function PagoEstado({ pago }: { pago: Pago }) {
@@ -79,10 +117,16 @@ function PagosTable({ pagos }: { pagos: Pago[] }) {
     {
       field: 'importe',
       headerName: 'Importe',
-      width: 130,
+      width: 190,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (value: number) => formatMoney(value),
+      renderCell: ({ row }) => (
+        <ImporteConBeca
+          importe={row.importe}
+          importeOriginal={row.cuotaImporteOriginal}
+          align="end"
+        />
+      ),
     },
     {
       field: 'estado',
@@ -98,6 +142,13 @@ function PagosTable({ pagos }: { pagos: Pago[] }) {
       width: 120,
       sortable: false,
       renderCell: ({ row }) => <ComprobanteLink pago={row} />,
+    },
+    {
+      field: 'facturaEstado',
+      headerName: 'Factura',
+      width: 200,
+      sortable: false,
+      renderCell: ({ row }) => <FacturaCell pago={row} />,
     },
   ];
 
@@ -121,7 +172,7 @@ function PagosCards({ pagos }: { pagos: Pago[] }) {
         <Paper key={pago.id} variant="outlined" sx={{ p: 1.5 }}>
           <Stack spacing={0.75}>
             <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
-              <Typography sx={{ fontWeight: 600 }}>{formatMoney(pago.importe)}</Typography>
+              <ImporteConBeca importe={pago.importe} importeOriginal={pago.cuotaImporteOriginal} bold />
               <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{formatDate(pago.fecha)}</Typography>
             </Stack>
             <Typography sx={{ fontSize: 13 }}>
@@ -134,6 +185,7 @@ function PagosCards({ pagos }: { pagos: Pago[] }) {
               <PagoEstado pago={pago} />
               <ComprobanteLink pago={pago} />
             </Stack>
+            <FacturaCell pago={pago} />
           </Stack>
         </Paper>
       ))}
@@ -141,20 +193,23 @@ function PagosCards({ pagos }: { pagos: Pago[] }) {
   );
 }
 
-function openInform(cuotas: CuotaPendiente[], cuotaId?: number) {
-  return InformarPagoDialog.call({ cuotas: informables(cuotas), cuotaId });
+function openInform(cuotas: CuotaPendiente[], bloqueadas: Bloqueadas, cuotaId?: number) {
+  return InformarPagoDialog.call({ cuotas: informables(cuotas, bloqueadas), cuotaId });
 }
 
-function CuotaAction({ cuota, cuotas }: { cuota: CuotaPendiente; cuotas: CuotaPendiente[] }) {
+type CuotasProps = { cuotas: CuotaPendiente[]; bloqueadas: Bloqueadas };
+
+function CuotaAction({ cuota, cuotas, bloqueadas }: CuotasProps & { cuota: CuotaPendiente }) {
   if (cuota.pagoEnValidacion) return <StateChip tone="warning" label="Pago en validación" />;
+  if (bloqueadas.has(cuota.inscripcionId)) return <StateChip tone="warning" label="Beca en evaluación" />;
   return (
-    <Button size="small" variant="outlined" onClick={() => openInform(cuotas, cuota.id)}>
+    <Button size="small" variant="outlined" onClick={() => openInform(cuotas, bloqueadas, cuota.id)}>
       Informar pago
     </Button>
   );
 }
 
-function CuotasTable({ cuotas }: { cuotas: CuotaPendiente[] }) {
+function CuotasTable({ cuotas, bloqueadas }: CuotasProps) {
   const columns: GridColDef<CuotaPendiente>[] = [
     {
       field: 'propuesta',
@@ -168,17 +223,19 @@ function CuotasTable({ cuotas }: { cuotas: CuotaPendiente[] }) {
     {
       field: 'importe',
       headerName: 'Importe',
-      width: 130,
+      width: 190,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (value: number) => formatMoney(value),
+      renderCell: ({ row }) => (
+        <ImporteConBeca importe={row.importe} importeOriginal={row.importeOriginal} align="end" />
+      ),
     },
     {
       field: 'condicion',
       headerName: 'Condición',
       width: 130,
-      renderCell: ({ row }) => <StateChip {...CONDICION_BADGES[row.condicion]} />,
-      valueGetter: (_value, row) => CONDICION_BADGES[row.condicion].label,
+      renderCell: ({ row }) => <StateChip {...cuotaBadge(row)} />,
+      valueGetter: (_value, row) => cuotaBadge(row).label,
     },
     {
       field: 'accion',
@@ -186,7 +243,7 @@ function CuotasTable({ cuotas }: { cuotas: CuotaPendiente[] }) {
       width: 170,
       sortable: false,
       filterable: false,
-      renderCell: ({ row }) => <CuotaAction cuota={row} cuotas={cuotas} />,
+      renderCell: ({ row }) => <CuotaAction cuota={row} cuotas={cuotas} bloqueadas={bloqueadas} />,
     },
   ];
 
@@ -195,13 +252,14 @@ function CuotasTable({ cuotas }: { cuotas: CuotaPendiente[] }) {
       rows={cuotas}
       columns={columns}
       fit="content"
+      getRowHeight={() => 'auto'}
       emptyMessage="No tenés cuotas pendientes."
       initialState={{ sorting: { sortModel: [{ field: 'vencimiento', sort: 'asc' }] } }}
     />
   );
 }
 
-function CuotasCards({ cuotas }: { cuotas: CuotaPendiente[] }) {
+function CuotasCards({ cuotas, bloqueadas }: CuotasProps) {
   if (cuotas.length === 0) return <EmptyState>No tenés cuotas pendientes.</EmptyState>;
   return (
     <Stack spacing={1.5} sx={{ p: 2 }}>
@@ -209,8 +267,8 @@ function CuotasCards({ cuotas }: { cuotas: CuotaPendiente[] }) {
         <Paper key={cuota.id} variant="outlined" sx={{ p: 1.5 }}>
           <Stack spacing={0.75}>
             <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
-              <Typography sx={{ fontWeight: 600 }}>{formatMoney(cuota.importe)}</Typography>
-              <StateChip {...CONDICION_BADGES[cuota.condicion]} />
+              <ImporteConBeca importe={cuota.importe} importeOriginal={cuota.importeOriginal} bold />
+              <StateChip {...cuotaBadge(cuota)} />
             </Stack>
             <Typography sx={{ fontSize: 13 }}>
               {cuota.propuesta} · {cuota.edicion}
@@ -219,7 +277,7 @@ function CuotasCards({ cuotas }: { cuotas: CuotaPendiente[] }) {
               {cuota.concepto} · vence {formatDate(cuota.vencimiento)}
             </Typography>
             <Box>
-              <CuotaAction cuota={cuota} cuotas={cuotas} />
+              <CuotaAction cuota={cuota} cuotas={cuotas} bloqueadas={bloqueadas} />
             </Box>
           </Stack>
         </Paper>
@@ -230,6 +288,10 @@ function CuotasCards({ cuotas }: { cuotas: CuotaPendiente[] }) {
 
 export function MisPagosPage({ inscripcionId, cuotaId }: MisPagosPageProps) {
   const { data } = useSuspenseQuery(misPagosQueryOptions);
+  const { data: inscripciones } = useSuspenseQuery(misInscripcionesQueryOptions);
+  const bloqueadas: Bloqueadas = new Set(
+    inscripciones.filter(becaPendiente).map((inscripcion) => inscripcion.id),
+  );
   const theme = useTheme();
   const compact = useMediaQuery(theme.breakpoints.down('lg'));
   const autoOpened = useRef(false);
@@ -242,11 +304,13 @@ export function MisPagosPage({ inscripcionId, cuotaId }: MisPagosPageProps) {
       autoOpened.current = true;
       const target =
         data.cuotasPendientes.find((cuota) => cuota.id === cuotaId) ??
-        informables(data.cuotasPendientes).find((cuota) => cuota.inscripcionId === inscripcionId);
-      void openInform(data.cuotasPendientes, target?.id);
+        informables(data.cuotasPendientes, bloqueadas).find(
+          (cuota) => cuota.inscripcionId === inscripcionId,
+        );
+      void openInform(data.cuotasPendientes, bloqueadas, target?.id);
     }, 0);
     return () => clearTimeout(timer);
-  }, [inscripcionId, cuotaId, data.cuotasPendientes]);
+  }, [inscripcionId, cuotaId, data.cuotasPendientes, inscripciones]);
 
   return (
     <>
@@ -254,14 +318,18 @@ export function MisPagosPage({ inscripcionId, cuotaId }: MisPagosPageProps) {
         <Button
           variant="contained"
           startIcon={<Plus size={16} />}
-          onClick={() => openInform(data.cuotasPendientes)}
+          onClick={() => openInform(data.cuotasPendientes, bloqueadas)}
         >
           Informar pago
         </Button>
       </PageActions>
       <Stack spacing={2}>
         <Section title="Cuotas pendientes" flush>
-          {compact ? <CuotasCards cuotas={data.cuotasPendientes} /> : <CuotasTable cuotas={data.cuotasPendientes} />}
+          {compact ? (
+            <CuotasCards cuotas={data.cuotasPendientes} bloqueadas={bloqueadas} />
+          ) : (
+            <CuotasTable cuotas={data.cuotasPendientes} bloqueadas={bloqueadas} />
+          )}
         </Section>
         <Section title="Pagos informados" flush>
           {compact ? <PagosCards pagos={data.pagos} /> : <PagosTable pagos={data.pagos} />}

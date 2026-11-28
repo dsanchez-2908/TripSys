@@ -1,6 +1,7 @@
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   enroll,
+  getDatosTransferencia,
   getLegajo,
   getPerfil,
   getPropuesta,
@@ -8,18 +9,22 @@ import {
   listCondicionesFiscales,
   listMediosPago,
   listMisAsistencias,
+  listMisClases,
   listMisInscripciones,
   listMisPagos,
   listPropuestas,
   removeComponente,
   savePerfil,
   selectComponente,
+  solicitarBeca,
+  solicitarBecaDeInscripcion,
   updateLegajo,
   uploadFoto,
   type InformarPagoInput,
   type LegajoPatch,
   type PerfilInput,
 } from '../../api/portal-alumno';
+import type { BecaTarget } from './portal-alumno.rules';
 
 export const legajoQueryOptions = queryOptions({ queryKey: ['alumno', 'legajo'], queryFn: getLegajo });
 export const perfilQueryOptions = queryOptions({ queryKey: ['alumno', 'perfil'], queryFn: getPerfil });
@@ -52,6 +57,16 @@ export const mediosPagoQueryOptions = queryOptions({
 export const condicionesFiscalesQueryOptions = queryOptions({
   queryKey: ['catalogos', 'condiciones-fiscales'],
   queryFn: listCondicionesFiscales,
+  staleTime: 5 * 60_000,
+});
+export const misClasesQueryOptions = queryOptions({
+  queryKey: ['alumno', 'clases'],
+  queryFn: listMisClases,
+});
+/** Cuenta de la escuela para transferir: cambia muy poco, por eso se cachea como un catálogo. */
+export const datosTransferenciaQueryOptions = queryOptions({
+  queryKey: ['catalogos', 'datos-transferencia'],
+  queryFn: getDatosTransferencia,
   staleTime: 5 * 60_000,
 });
 
@@ -91,6 +106,17 @@ export function useEnroll() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (edicionId: number) => enroll(edicionId),
+    onSuccess: () => invalidatePortal(queryClient),
+  });
+}
+
+export function useSolicitarBeca() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ target, descripcion }: { target: BecaTarget; descripcion: string }) =>
+      'inscripcionId' in target
+        ? solicitarBecaDeInscripcion(target.inscripcionId, descripcion)
+        : solicitarBeca(target.edicionId, descripcion),
     onSuccess: () => invalidatePortal(queryClient),
   });
 }

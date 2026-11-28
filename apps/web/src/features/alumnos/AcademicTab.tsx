@@ -5,7 +5,7 @@ import type { Inscripcion } from '../../api/inscripciones';
 import { DataTable } from '../../components/data-table/DataTable';
 import { SectionCard } from '../../components/SectionCard';
 import { formatDate } from '../../lib/format';
-import { InscripcionEstadoChip } from '../status/StatusChips';
+import { InscripcionEstadoChip, SOLICITUD_BECA_LABELS, SolicitudBecaEstadoChip } from '../status/StatusChips';
 import { trayectoriaQueryOptions } from './alumnos.queries';
 
 const columns: GridColDef<Inscripcion>[] = [
@@ -25,6 +25,14 @@ const columns: GridColDef<Inscripcion>[] = [
     renderCell: ({ row }) => <InscripcionEstadoChip estado={row.estado} />,
   },
   { field: 'beca', headerName: 'Beca', width: 150, valueGetter: (value: string | null) => value ?? '—' },
+  {
+    field: 'solicitudBeca',
+    headerName: 'Solicitud de beca',
+    width: 190,
+    valueGetter: (_value, row) => (row.solicitudBeca ? SOLICITUD_BECA_LABELS[row.solicitudBeca.estado] : '—'),
+    renderCell: ({ row }) =>
+      row.solicitudBeca ? <SolicitudBecaEstadoChip estado={row.solicitudBeca.estado} /> : <span>—</span>,
+  },
 ];
 
 function TrayectoriaGrid({

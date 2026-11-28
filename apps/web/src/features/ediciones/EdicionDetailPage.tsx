@@ -14,6 +14,7 @@ import { StatCard } from '../../components/StatCard';
 import { TabsView } from '../../components/TabsView';
 import { formatDate } from '../../lib/format';
 import { EdicionAsistenciaPanel } from '../asistencia/EdicionAsistenciaPanel';
+import { ClasesAsistenciaPanel } from '../asistencia/ClasesAsistenciaPanel';
 import { LinkButton } from '../../components/LinkButton';
 import { useMe } from '../session/session.queries';
 import { EDICION_LABELS, EdicionEstadoChip } from '../status/StatusChips';
@@ -151,6 +152,11 @@ export function EdicionDetailPage({ id }: { id: number }) {
                       },
                       { label: 'Requiere asistencia', value: edicion.requiereAsistencia ? 'Sí' : 'No' },
                       { label: 'Requisitos', value: edicion.requisitos, wide: true },
+                      {
+                        label: 'Requisitos de beca',
+                        value: edicion.requisitosBeca ?? 'Rige el de la propuesta (si lo tiene)',
+                        wide: true,
+                      },
                     ]}
                   />
                 </SectionCard>
@@ -165,7 +171,12 @@ export function EdicionDetailPage({ id }: { id: number }) {
               value: 'asistencia',
               label: 'Asistencia',
               hidden: !detalle || !edicion.requiereAsistencia,
-              render: () => <EdicionAsistenciaPanel edicionId={id} />,
+              render: () => (
+                <Stack spacing={3}>
+                  <ClasesAsistenciaPanel edicionId={id} />
+                  <EdicionAsistenciaPanel edicionId={id} />
+                </Stack>
+              ),
             },
           ]}
         />

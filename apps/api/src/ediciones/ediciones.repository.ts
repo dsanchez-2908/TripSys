@@ -18,6 +18,8 @@ export type Edicion = {
   inscripcionDesde: string;
   inscripcionHasta: string;
   requisitos: string | null;
+  /** Condiciones para pedir una beca en esta edición (si está vacío rige el de la propuesta). */
+  requisitosBeca: string | null;
   estado: EdicionEstado;
   ocupados: number;
   disponibles: number;
@@ -35,6 +37,7 @@ export type EdicionInput = {
   inscripcionDesde: string;
   inscripcionHasta: string;
   requisitos: string | null;
+  requisitosBeca: string | null;
 };
 
 export type EdicionFilter = { propuestaId?: number; estado?: EdicionEstado; search?: string };
@@ -79,6 +82,10 @@ export type Clase = {
   horaFin: string;
   tema: string | null;
   lugar: string | null;
+  /** Clase virtual: cada rol tiene su propio link de videollamada. */
+  esVirtual: boolean;
+  linkProfesor: string | null;
+  linkAlumnos: string | null;
 };
 
 export type ClaseInput = {
@@ -90,6 +97,9 @@ export type ClaseInput = {
   horaFin: string;
   tema: string | null;
   lugar: string | null;
+  esVirtual: boolean;
+  linkProfesor: string | null;
+  linkAlumnos: string | null;
 };
 
 /** Puerto de persistencia de ediciones, ofertas de componentes y cronograma de clases. */

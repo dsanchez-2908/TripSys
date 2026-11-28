@@ -3,15 +3,16 @@ import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import { useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus, ListFilter } from 'lucide-react';
 import { useState } from 'react';
 import type { PagoEstado } from '../../api/pagos';
+import { LinkButton } from '../../components/LinkButton';
 import { PageActions } from '../../components/layout/PageActions';
 import { useMe } from '../session/session.queries';
 import { ManualPagoDialog } from './ManualPagoDialog';
 import { PagoDetailDrawer } from './PagoDetailDrawer';
 import { pagosQueryOptions } from './pagos.queries';
-import { canOperatePagos } from './pagos.rules';
+import { canOperatePagos, consultaPagosTo } from './pagos.rules';
 import { PagosTable } from './PagosTable';
 
 const TABS: { value: PagoEstado; label: string }[] = [
@@ -31,8 +32,11 @@ export function PagosPage() {
 
   return (
     <>
-      {canOperatePagos(role) && (
-        <PageActions>
+      <PageActions>
+        <LinkButton to={consultaPagosTo(role)} variant="outlined" startIcon={<ListFilter size={16} />}>
+          Consulta avanzada
+        </LinkButton>
+        {canOperatePagos(role) && (
           <Button
             variant="contained"
             startIcon={<Plus size={16} />}
@@ -40,8 +44,8 @@ export function PagosPage() {
           >
             Registrar pago
           </Button>
-        </PageActions>
-      )}
+        )}
+      </PageActions>
       <Stack sx={{ flex: 1, minHeight: 0 }}>
         <Tabs
           value={estado}

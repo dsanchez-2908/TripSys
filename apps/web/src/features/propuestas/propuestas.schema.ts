@@ -15,6 +15,7 @@ export const propuestaSchema = z.object({
   modoInscripcion: z.enum(['CERRADA', 'FLEXIBLE']),
   requiereAsistencia: z.boolean(),
   requisitos: optionalText(4000),
+  requisitosBeca: optionalText(4000),
   activa: z.boolean(),
 });
 

@@ -1,7 +1,8 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createProfesor,
   listProfesores,
+  type ProfesorFilter,
   resetProfesorPassword,
   type UpdateProfesorInput,
   updateProfesor,
@@ -9,8 +10,16 @@ import {
 
 export const profesoresQueryOptions = queryOptions({
   queryKey: ['profesores'],
-  queryFn: listProfesores,
+  queryFn: () => listProfesores(),
 });
+
+/** Listado con búsqueda avanzada: el filtro va completo en la query key (filtra el servidor). */
+export const profesoresSearchQueryOptions = (filter: ProfesorFilter = {}) =>
+  queryOptions({
+    queryKey: ['profesores', 'search', filter],
+    queryFn: () => listProfesores(filter),
+    placeholderData: keepPreviousData,
+  });
 
 export function useCreateProfesor() {
   const queryClient = useQueryClient();

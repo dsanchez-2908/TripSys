@@ -21,11 +21,13 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { ReasonDialog } from '../../components/ReasonDialog';
 import { SectionCard } from '../../components/SectionCard';
 import { StateChip } from '../../components/StateChip';
-import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import { formatDate, formatDateTime } from '../../lib/format';
 import { ofertasQueryOptions } from '../ediciones/ediciones.queries';
 import { detailTo } from '../session/backoffice';
 import { useMe } from '../session/session.queries';
-import { ComponenteEstadoChip, CuotaCondicionChip, InscripcionEstadoChip } from '../status/StatusChips';
+import { ComponenteEstadoChip, CuotaCondicionChip, InscripcionEstadoChip, SOLICITUD_BECA_LABELS, SolicitudBecaEstadoChip } from '../status/StatusChips';
+import { APLICA_A_LABELS, descuentoLabel } from '../becas/becas.format';
+import { BecaImporte } from '../becas/BecaImporte';
 import { CerrarInscripcionDialog } from './CerrarInscripcionDialog';
 import {
   cuotasQueryOptions,
@@ -46,10 +48,12 @@ const cuotaColumns: GridColDef<Cuota>[] = [
   {
     field: 'importe',
     headerName: 'Importe',
-    width: 120,
+    width: 230,
     align: 'right',
     headerAlign: 'right',
-    valueFormatter: (value: number) => formatMoney(value),
+    renderCell: ({ row }) => (
+      <BecaImporte importe={row.importe} importeOriginal={row.importeOriginal} align="right" />
+    ),
   },
   {
     field: 'condicion',
@@ -219,6 +223,7 @@ function InscripcionDetail({ inscripcion, onClose }: { inscripcion: Inscripcion;
     <Stack spacing={3}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap>
         <InscripcionEstadoChip estado={inscripcion.estado} />
+        {inscripcion.solicitudBeca && <SolicitudBecaEstadoChip estado={inscripcion.solicitudBeca.estado} />}
         {inscripcion.estado === 'CONFIRMADA' && (
           <StateChip
             tone={inscripcion.cursadaHabilitada ? 'success' : 'error'}
@@ -275,6 +280,26 @@ function InscripcionDetail({ inscripcion, onClose }: { inscripcion: Inscripcion;
               value: `${formatDate(inscripcion.edicionInicio)} – ${formatDate(inscripcion.edicionFin)}`,
             },
             { label: 'Beca', value: inscripcion.beca },
+            ...(inscripcion.solicitudBeca
+              ? [
+                  {
+                    label: 'Solicitud de beca',
+                    wide: true,
+                    value: [
+                      inscripcion.solicitudBeca.estado === 'APROBADA'
+                        ? `Aprobada · ${descuentoLabel(inscripcion.solicitudBeca) ?? ''}${
+                            inscripcion.solicitudBeca.aplicaA
+                              ? ` · ${APLICA_A_LABELS[inscripcion.solicitudBeca.aplicaA]}`
+                              : ''
+                          }`
+                        : SOLICITUD_BECA_LABELS[inscripcion.solicitudBeca.estado],
+                      inscripcion.solicitudBeca.motivo,
+                    ]
+                      .filter(Boolean)
+                      .join('\n'),
+                  },
+                ]
+              : []),
             { label: 'Inscripción', value: formatDateTime(inscripcion.inscripcionAt) },
             { label: 'Reserva vence', value: inscripcion.reservaVence ? formatDateTime(inscripcion.reservaVence) : null },
             { label: 'Confirmación', value: inscripcion.confirmacionAt ? formatDateTime(inscripcion.confirmacionAt) : null },

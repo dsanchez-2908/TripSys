@@ -1,11 +1,15 @@
 import type {
   AccionDisponible,
   ArancelResumen,
+  BecaAplicaA,
   ComponenteEstado,
   CuotaCondicion,
   InscripcionEstado,
   MedioPago,
+  MiInscripcion,
   PagoEstado,
+  PropuestaDisponible,
+  SolicitudBecaResumen,
 } from '../../api/portal-alumno';
 import type { Tone } from '../../components/StateChip';
 import { formatMoney } from '../../lib/format';
@@ -37,6 +41,13 @@ export const CONDICION_BADGES: Record<CuotaCondicion, Badge> = {
   ANULADA: { label: 'Anulada', tone: 'neutral' },
 };
 
+/** Una cuota anulada con importe original quedó cubierta por una beca; el resto de las anuladas no se muestran. */
+export function cuotaBadge(cuota: { condicion: CuotaCondicion; importeOriginal: number | null }): Badge {
+  return cuota.condicion === 'ANULADA' && cuota.importeOriginal !== null
+    ? { label: 'Cubierta por la beca', tone: 'success' }
+    : CONDICION_BADGES[cuota.condicion];
+}
+
 export const PAGO_BADGES: Record<PagoEstado, Badge> = {
   PENDIENTE: { label: 'Pendiente de validación', tone: 'warning' },
   APROBADO: { label: 'Aprobado', tone: 'success' },
@@ -61,8 +72,8 @@ export function isGratuita(arancel: ArancelResumen | null): boolean {
 
 export const ACCION_HINT: Record<AccionDisponible, string> = {
   INSCRIBIRME: '',
-  LISTA_ESPERA: 'No hay cupo: quedás en lista de espera.',
-  SIN_CUPO: 'No hay cupo disponible y la propuesta no admite lista de espera.',
+  LISTA_ESPERA: 'Sin cupo disponible: podés anotarte en la lista de espera.',
+  SIN_CUPO: 'Sin cupo disponible y la propuesta no admite lista de espera.',
   YA_INSCRIPTO: '',
 };
 
@@ -73,6 +84,84 @@ export function informableMedios(medios: MedioPago[]): MedioPago[] {
 
 export function hasManualMedios(medios: MedioPago[]): boolean {
   return medios.some((medio) => medio.activo && medio.soloManual);
+}
+
+/** Con una transferencia se muestran los datos de la cuenta de la escuela. */
+export function esTransferencia(medio: Pick<MedioPago, 'nombre'> | undefined): boolean {
+  return medio !== undefined && /^transferencia/i.test(medio.nombre.trim());
+}
+
+/* ---------- Becas ---------- */
+
+const APLICA_A_LABELS: Record<BecaAplicaA, string> = {
+  TODO: 'sobre todo',
+  MATRICULA: 'sobre la matrícula',
+  CUOTAS: 'sobre las cuotas',
+};
+
+/** Descuento de una beca aprobada: "50%" o el monto fijo. */
+export function becaDescuento(solicitud: SolicitudBecaResumen): string {
+  if (solicitud.porcentaje !== null) return `${solicitud.porcentaje}%`;
+  return solicitud.monto !== null ? formatMoney(solicitud.monto) : '';
+}
+
+/** Chip del estado de la solicitud de beca (null si fue cancelada: no hay nada que mostrar). */
+export function becaBadge(solicitud: SolicitudBecaResumen | null): Badge | null {
+  if (!solicitud) return null;
+  switch (solicitud.estado) {
+    case 'PENDIENTE':
+      return { label: 'Beca en evaluación', tone: 'warning' };
+    case 'APROBADA': {
+      const aplica = solicitud.aplicaA ? ` ${APLICA_A_LABELS[solicitud.aplicaA]}` : '';
+      return { label: `Beca aprobada: ${becaDescuento(solicitud)}${aplica}`, tone: 'success' };
+    }
+    case 'RECHAZADA':
+      return { label: 'Beca rechazada', tone: 'error' };
+    case 'CANCELADA':
+      return null;
+  }
+}
+
+export function becaPendiente(inscripcion: Pick<MiInscripcion, 'solicitudBeca'>): boolean {
+  return inscripcion.solicitudBeca?.estado === 'PENDIENTE';
+}
+
+/** Se puede pedir beca una sola vez, mientras la vacante está reservada y no hay pagos. */
+export function puedeSolicitarBeca(inscripcion: MiInscripcion): boolean {
+  return (
+    ['PENDIENTE_PAGO', 'LISTA_ESPERA'].includes(inscripcion.estado) &&
+    inscripcion.solicitudBeca === null &&
+    !inscripcion.cuotas.some((cuota) => cuota.estado === 'PAGADA')
+  );
+}
+
+/** Beca del 100%: inscripción confirmada, con beca aprobada y sin cuotas por pagar. */
+export function sinNadaQuePagar(inscripcion: MiInscripcion): boolean {
+  return (
+    inscripcion.estado === 'CONFIRMADA' &&
+    inscripcion.solicitudBeca?.estado === 'APROBADA' &&
+    !inscripcion.cuotas.some((cuota) => cuota.estado === 'PENDIENTE')
+  );
+}
+
+export type BecaTarget = { edicionId: number } | { inscripcionId: number };
+
+/**
+ * A qué se asocia el pedido de beca desde el detalle de una propuesta (null si no se puede pedir):
+ * sin inscripción se pide por la edición; con inscripción vigente, por la inscripción.
+ */
+export function becaTargetOf(
+  propuesta: PropuestaDisponible,
+  inscripcion: MiInscripcion | undefined,
+): BecaTarget | null {
+  if (!propuesta.requisitosBeca) return null;
+  if (propuesta.accion === 'INSCRIBIRME' || propuesta.accion === 'LISTA_ESPERA') {
+    return { edicionId: propuesta.edicionId };
+  }
+  if (propuesta.accion === 'YA_INSCRIPTO' && inscripcion && puedeSolicitarBeca(inscripcion)) {
+    return { inscripcionId: inscripcion.id };
+  }
+  return null;
 }
 
 /** Texto de por qué la cursada está deshabilitada (null si no corresponde avisar). */

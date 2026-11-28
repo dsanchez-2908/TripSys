@@ -5,8 +5,9 @@ import { useState } from 'react';
 import type { CuotaPendiente, Pago } from '../../api/pagos';
 import { DataTable } from '../../components/data-table/DataTable';
 import { SectionCard } from '../../components/SectionCard';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { CuotaCondicionChip, PagoEstadoChip } from '../status/StatusChips';
+import { BecaImporte } from '../becas/BecaImporte';
 import { PagoDetailDrawer } from './PagoDetailDrawer';
 import { pagosDeAlumnoQueryOptions } from './pagos.queries';
 
@@ -28,10 +29,12 @@ const pagosColumns: GridColDef<Pago>[] = [
   {
     field: 'importe',
     headerName: 'Importe',
-    width: 130,
+    width: 230,
     align: 'right',
     headerAlign: 'right',
-    valueFormatter: (value: number) => formatMoney(value),
+    renderCell: ({ row }) => (
+      <BecaImporte importe={row.importe} importeOriginal={row.cuotaImporteOriginal} align="right" />
+    ),
   },
   { field: 'medioPago', headerName: 'Medio', width: 150 },
   {
@@ -60,10 +63,12 @@ const pendientesColumns: GridColDef<CuotaPendiente>[] = [
   {
     field: 'importe',
     headerName: 'Importe',
-    width: 130,
+    width: 230,
     align: 'right',
     headerAlign: 'right',
-    valueFormatter: (value: number) => formatMoney(value),
+    renderCell: ({ row }) => (
+      <BecaImporte importe={row.importe} importeOriginal={row.importeOriginal} align="right" />
+    ),
   },
   {
     field: 'condicion',

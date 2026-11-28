@@ -32,7 +32,7 @@ export class ProfesoresService {
     return profesor;
   }
 
-  /** Alta del legajo + usuario de acceso (clave provisoria, cambio obligatorio) en una sola transacción. */
+  /** Alta del legajo + usuario de acceso (clave provisoria con plazo, cambio obligatorio) en una sola transacción; luego se avisa por mail. */
   async create(input: CreateProfesorInput): Promise<Profesor> {
     const { username, provisionalPassword, ...legajo } = input;
     if (legajo.dni) await this.assertDniFree(legajo.dni, 0);
@@ -46,9 +46,11 @@ export class ProfesoresService {
         password: provisionalPassword,
         mustChangePassword: true,
       });
-      return this.repository.create({ ...legajo, userId });
+      const profesorId = await this.repository.create({ ...legajo, userId });
+      return { profesorId, userId };
     });
-    return this.get(id);
+    await this.users.notifyProvisional(id.userId, provisionalPassword, 'ALTA');
+    return this.get(id.profesorId);
   }
 
   async update(id: number, patch: ProfesorPatch): Promise<Profesor> {

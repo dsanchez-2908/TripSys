@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as CambiarClaveRouteImport } from './routes/cambiar-clave'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as OlvideRouteImport } from './routes/olvide'
 import { Route as RegistroRouteImport } from './routes/registro'
+import { Route as RestablecerRouteImport } from './routes/restablecer'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
@@ -24,23 +26,30 @@ import { Route as AppSupervisorRouteImport } from './routes/_app/supervisor'
 import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
 import { Route as AppAdminAlumnosRouteImport } from './routes/_app/admin/alumnos'
 import { Route as AppAdminAsistenciaRouteImport } from './routes/_app/admin/asistencia'
+import { Route as AppAdminAsistenciaPendienteRouteImport } from './routes/_app/admin/asistencia-pendiente'
+import { Route as AppAdminBecasRouteImport } from './routes/_app/admin/becas'
 import { Route as AppAdminConfiguracionRouteImport } from './routes/_app/admin/configuracion'
+import { Route as AppAdminConsultaPagosRouteImport } from './routes/_app/admin/consulta-pagos'
 import { Route as AppAdminCuotasVencidasRouteImport } from './routes/_app/admin/cuotas-vencidas'
 import { Route as AppAdminEdicionesRouteImport } from './routes/_app/admin/ediciones'
 import { Route as AppAdminFacturasRouteImport } from './routes/_app/admin/facturas'
 import { Route as AppAdminInscripcionesRouteImport } from './routes/_app/admin/inscripciones'
+import { Route as AppAdminListaEsperaRouteImport } from './routes/_app/admin/lista-espera'
 import { Route as AppAdminPagosRouteImport } from './routes/_app/admin/pagos'
 import { Route as AppAdminProfesoresRouteImport } from './routes/_app/admin/profesores'
 import { Route as AppAdminPropuestasRouteImport } from './routes/_app/admin/propuestas'
+import { Route as AppAdminSolicitudesAccesoRouteImport } from './routes/_app/admin/solicitudes-acceso'
 import { Route as AppAdminUsuariosRouteImport } from './routes/_app/admin/usuarios'
 import { Route as AppAlumnoIndexRouteImport } from './routes/_app/alumno/index'
 import { Route as AppAlumnoAsistenciasRouteImport } from './routes/_app/alumno/asistencias'
 import { Route as AppAlumnoLegajoRouteImport } from './routes/_app/alumno/legajo'
+import { Route as AppAlumnoMisClasesRouteImport } from './routes/_app/alumno/mis-clases'
 import { Route as AppAlumnoMisPropuestasRouteImport } from './routes/_app/alumno/mis-propuestas'
 import { Route as AppAlumnoPagosRouteImport } from './routes/_app/alumno/pagos'
 import { Route as AppAlumnoPropuestasRouteImport } from './routes/_app/alumno/propuestas'
 import { Route as AppContaduriaIndexRouteImport } from './routes/_app/contaduria/index'
 import { Route as AppContaduriaAlumnosRouteImport } from './routes/_app/contaduria/alumnos'
+import { Route as AppContaduriaConsultaPagosRouteImport } from './routes/_app/contaduria/consulta-pagos'
 import { Route as AppContaduriaCuotasVencidasRouteImport } from './routes/_app/contaduria/cuotas-vencidas'
 import { Route as AppContaduriaEdicionesRouteImport } from './routes/_app/contaduria/ediciones'
 import { Route as AppContaduriaFacturasRouteImport } from './routes/_app/contaduria/facturas'
@@ -52,8 +61,13 @@ import { Route as AppProfesorEdicionesRouteImport } from './routes/_app/profesor
 import { Route as AppSupervisorIndexRouteImport } from './routes/_app/supervisor/index'
 import { Route as AppSupervisorAlumnosRouteImport } from './routes/_app/supervisor/alumnos'
 import { Route as AppSupervisorAsistenciaRouteImport } from './routes/_app/supervisor/asistencia'
+import { Route as AppSupervisorAsistenciaPendienteRouteImport } from './routes/_app/supervisor/asistencia-pendiente'
+import { Route as AppSupervisorBecasRouteImport } from './routes/_app/supervisor/becas'
+import { Route as AppSupervisorConsultaPagosRouteImport } from './routes/_app/supervisor/consulta-pagos'
 import { Route as AppSupervisorEdicionesRouteImport } from './routes/_app/supervisor/ediciones'
+import { Route as AppSupervisorFacturasRouteImport } from './routes/_app/supervisor/facturas'
 import { Route as AppSupervisorInscripcionesRouteImport } from './routes/_app/supervisor/inscripciones'
+import { Route as AppSupervisorListaEsperaRouteImport } from './routes/_app/supervisor/lista-espera'
 import { Route as AppSupervisorPagosRouteImport } from './routes/_app/supervisor/pagos'
 import { Route as AppSupervisorProfesoresRouteImport } from './routes/_app/supervisor/profesores'
 import { Route as AppSupervisorPropuestasRouteImport } from './routes/_app/supervisor/propuestas'
@@ -83,7 +97,9 @@ import { Route as AppSupervisorEdicionesIndexRouteImport } from './routes/_app/s
 import { Route as AppSupervisorEdicionesIdRouteImport } from './routes/_app/supervisor/ediciones/$id'
 import { Route as AppSupervisorPropuestasIndexRouteImport } from './routes/_app/supervisor/propuestas/index'
 import { Route as AppSupervisorPropuestasIdRouteImport } from './routes/_app/supervisor/propuestas/$id'
+import { Route as AppAdminClasesIdAsistenciaRouteImport } from './routes/_app/admin/clases/$id/asistencia'
 import { Route as AppProfesorClasesIdAsistenciaRouteImport } from './routes/_app/profesor/clases/$id/asistencia'
+import { Route as AppSupervisorClasesIdAsistenciaRouteImport } from './routes/_app/supervisor/clases/$id/asistencia'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -99,9 +115,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OlvideRoute = OlvideRouteImport.update({
+  id: '/olvide',
+  path: '/olvide',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegistroRoute = RegistroRouteImport.update({
   id: '/registro',
   path: '/registro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RestablecerRoute = RestablecerRouteImport.update({
+  id: '/restablecer',
+  path: '/restablecer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -159,9 +185,25 @@ const AppAdminAsistenciaRoute = AppAdminAsistenciaRouteImport.update({
   path: '/asistencia',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminAsistenciaPendienteRoute =
+  AppAdminAsistenciaPendienteRouteImport.update({
+    id: '/asistencia-pendiente',
+    path: '/asistencia-pendiente',
+    getParentRoute: () => AppAdminRoute,
+  } as any)
+const AppAdminBecasRoute = AppAdminBecasRouteImport.update({
+  id: '/becas',
+  path: '/becas',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminConfiguracionRoute = AppAdminConfiguracionRouteImport.update({
   id: '/configuracion',
   path: '/configuracion',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminConsultaPagosRoute = AppAdminConsultaPagosRouteImport.update({
+  id: '/consulta-pagos',
+  path: '/consulta-pagos',
   getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAdminCuotasVencidasRoute = AppAdminCuotasVencidasRouteImport.update({
@@ -184,6 +226,11 @@ const AppAdminInscripcionesRoute = AppAdminInscripcionesRouteImport.update({
   path: '/inscripciones',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminListaEsperaRoute = AppAdminListaEsperaRouteImport.update({
+  id: '/lista-espera',
+  path: '/lista-espera',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminPagosRoute = AppAdminPagosRouteImport.update({
   id: '/pagos',
   path: '/pagos',
@@ -199,6 +246,12 @@ const AppAdminPropuestasRoute = AppAdminPropuestasRouteImport.update({
   path: '/propuestas',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminSolicitudesAccesoRoute =
+  AppAdminSolicitudesAccesoRouteImport.update({
+    id: '/solicitudes-acceso',
+    path: '/solicitudes-acceso',
+    getParentRoute: () => AppAdminRoute,
+  } as any)
 const AppAdminUsuariosRoute = AppAdminUsuariosRouteImport.update({
   id: '/usuarios',
   path: '/usuarios',
@@ -217,6 +270,11 @@ const AppAlumnoAsistenciasRoute = AppAlumnoAsistenciasRouteImport.update({
 const AppAlumnoLegajoRoute = AppAlumnoLegajoRouteImport.update({
   id: '/legajo',
   path: '/legajo',
+  getParentRoute: () => AppAlumnoRoute,
+} as any)
+const AppAlumnoMisClasesRoute = AppAlumnoMisClasesRouteImport.update({
+  id: '/mis-clases',
+  path: '/mis-clases',
   getParentRoute: () => AppAlumnoRoute,
 } as any)
 const AppAlumnoMisPropuestasRoute = AppAlumnoMisPropuestasRouteImport.update({
@@ -244,6 +302,12 @@ const AppContaduriaAlumnosRoute = AppContaduriaAlumnosRouteImport.update({
   path: '/alumnos',
   getParentRoute: () => AppContaduriaRoute,
 } as any)
+const AppContaduriaConsultaPagosRoute =
+  AppContaduriaConsultaPagosRouteImport.update({
+    id: '/consulta-pagos',
+    path: '/consulta-pagos',
+    getParentRoute: () => AppContaduriaRoute,
+  } as any)
 const AppContaduriaCuotasVencidasRoute =
   AppContaduriaCuotasVencidasRouteImport.update({
     id: '/cuotas-vencidas',
@@ -301,15 +365,43 @@ const AppSupervisorAsistenciaRoute = AppSupervisorAsistenciaRouteImport.update({
   path: '/asistencia',
   getParentRoute: () => AppSupervisorRoute,
 } as any)
+const AppSupervisorAsistenciaPendienteRoute =
+  AppSupervisorAsistenciaPendienteRouteImport.update({
+    id: '/asistencia-pendiente',
+    path: '/asistencia-pendiente',
+    getParentRoute: () => AppSupervisorRoute,
+  } as any)
+const AppSupervisorBecasRoute = AppSupervisorBecasRouteImport.update({
+  id: '/becas',
+  path: '/becas',
+  getParentRoute: () => AppSupervisorRoute,
+} as any)
+const AppSupervisorConsultaPagosRoute =
+  AppSupervisorConsultaPagosRouteImport.update({
+    id: '/consulta-pagos',
+    path: '/consulta-pagos',
+    getParentRoute: () => AppSupervisorRoute,
+  } as any)
 const AppSupervisorEdicionesRoute = AppSupervisorEdicionesRouteImport.update({
   id: '/ediciones',
   path: '/ediciones',
+  getParentRoute: () => AppSupervisorRoute,
+} as any)
+const AppSupervisorFacturasRoute = AppSupervisorFacturasRouteImport.update({
+  id: '/facturas',
+  path: '/facturas',
   getParentRoute: () => AppSupervisorRoute,
 } as any)
 const AppSupervisorInscripcionesRoute =
   AppSupervisorInscripcionesRouteImport.update({
     id: '/inscripciones',
     path: '/inscripciones',
+    getParentRoute: () => AppSupervisorRoute,
+  } as any)
+const AppSupervisorListaEsperaRoute =
+  AppSupervisorListaEsperaRouteImport.update({
+    id: '/lista-espera',
+    path: '/lista-espera',
     getParentRoute: () => AppSupervisorRoute,
   } as any)
 const AppSupervisorPagosRoute = AppSupervisorPagosRouteImport.update({
@@ -470,18 +562,32 @@ const AppSupervisorPropuestasIdRoute =
     path: '/$id',
     getParentRoute: () => AppSupervisorPropuestasRoute,
   } as any)
+const AppAdminClasesIdAsistenciaRoute =
+  AppAdminClasesIdAsistenciaRouteImport.update({
+    id: '/clases/$id/asistencia',
+    path: '/clases/$id/asistencia',
+    getParentRoute: () => AppAdminRoute,
+  } as any)
 const AppProfesorClasesIdAsistenciaRoute =
   AppProfesorClasesIdAsistenciaRouteImport.update({
     id: '/$id/asistencia',
     path: '/$id/asistencia',
     getParentRoute: () => AppProfesorClasesRoute,
   } as any)
+const AppSupervisorClasesIdAsistenciaRoute =
+  AppSupervisorClasesIdAsistenciaRouteImport.update({
+    id: '/clases/$id/asistencia',
+    path: '/clases/$id/asistencia',
+    getParentRoute: () => AppSupervisorRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/cambiar-clave': typeof CambiarClaveRoute
   '/login': typeof LoginRoute
+  '/olvide': typeof OlvideRoute
   '/registro': typeof RegistroRoute
+  '/restablecer': typeof RestablecerRoute
   '/$': typeof AppSplatRoute
   '/admin': typeof AppAdminRouteWithChildren
   '/alumno': typeof AppAlumnoRouteWithChildren
@@ -491,21 +597,28 @@ export interface FileRoutesByFullPath {
   '/supervisor': typeof AppSupervisorRouteWithChildren
   '/admin/alumnos': typeof AppAdminAlumnosRouteWithChildren
   '/admin/asistencia': typeof AppAdminAsistenciaRouteWithChildren
+  '/admin/asistencia-pendiente': typeof AppAdminAsistenciaPendienteRoute
+  '/admin/becas': typeof AppAdminBecasRoute
   '/admin/configuracion': typeof AppAdminConfiguracionRoute
+  '/admin/consulta-pagos': typeof AppAdminConsultaPagosRoute
   '/admin/cuotas-vencidas': typeof AppAdminCuotasVencidasRoute
   '/admin/ediciones': typeof AppAdminEdicionesRouteWithChildren
   '/admin/facturas': typeof AppAdminFacturasRoute
   '/admin/inscripciones': typeof AppAdminInscripcionesRoute
+  '/admin/lista-espera': typeof AppAdminListaEsperaRoute
   '/admin/pagos': typeof AppAdminPagosRoute
   '/admin/profesores': typeof AppAdminProfesoresRoute
   '/admin/propuestas': typeof AppAdminPropuestasRouteWithChildren
+  '/admin/solicitudes-acceso': typeof AppAdminSolicitudesAccesoRoute
   '/admin/usuarios': typeof AppAdminUsuariosRoute
   '/alumno/asistencias': typeof AppAlumnoAsistenciasRoute
   '/alumno/legajo': typeof AppAlumnoLegajoRoute
+  '/alumno/mis-clases': typeof AppAlumnoMisClasesRoute
   '/alumno/mis-propuestas': typeof AppAlumnoMisPropuestasRoute
   '/alumno/pagos': typeof AppAlumnoPagosRoute
   '/alumno/propuestas': typeof AppAlumnoPropuestasRouteWithChildren
   '/contaduria/alumnos': typeof AppContaduriaAlumnosRouteWithChildren
+  '/contaduria/consulta-pagos': typeof AppContaduriaConsultaPagosRoute
   '/contaduria/cuotas-vencidas': typeof AppContaduriaCuotasVencidasRoute
   '/contaduria/ediciones': typeof AppContaduriaEdicionesRouteWithChildren
   '/contaduria/facturas': typeof AppContaduriaFacturasRoute
@@ -515,8 +628,13 @@ export interface FileRoutesByFullPath {
   '/profesor/ediciones': typeof AppProfesorEdicionesRouteWithChildren
   '/supervisor/alumnos': typeof AppSupervisorAlumnosRouteWithChildren
   '/supervisor/asistencia': typeof AppSupervisorAsistenciaRouteWithChildren
+  '/supervisor/asistencia-pendiente': typeof AppSupervisorAsistenciaPendienteRoute
+  '/supervisor/becas': typeof AppSupervisorBecasRoute
+  '/supervisor/consulta-pagos': typeof AppSupervisorConsultaPagosRoute
   '/supervisor/ediciones': typeof AppSupervisorEdicionesRouteWithChildren
+  '/supervisor/facturas': typeof AppSupervisorFacturasRoute
   '/supervisor/inscripciones': typeof AppSupervisorInscripcionesRoute
+  '/supervisor/lista-espera': typeof AppSupervisorListaEsperaRoute
   '/supervisor/pagos': typeof AppSupervisorPagosRoute
   '/supervisor/profesores': typeof AppSupervisorProfesoresRoute
   '/supervisor/propuestas': typeof AppSupervisorPropuestasRouteWithChildren
@@ -551,31 +669,47 @@ export interface FileRoutesByFullPath {
   '/supervisor/asistencia/': typeof AppSupervisorAsistenciaIndexRoute
   '/supervisor/ediciones/': typeof AppSupervisorEdicionesIndexRoute
   '/supervisor/propuestas/': typeof AppSupervisorPropuestasIndexRoute
+  '/admin/clases/$id/asistencia': typeof AppAdminClasesIdAsistenciaRoute
   '/profesor/clases/$id/asistencia': typeof AppProfesorClasesIdAsistenciaRoute
+  '/supervisor/clases/$id/asistencia': typeof AppSupervisorClasesIdAsistenciaRoute
 }
 export interface FileRoutesByTo {
   '/cambiar-clave': typeof CambiarClaveRoute
   '/login': typeof LoginRoute
+  '/olvide': typeof OlvideRoute
   '/registro': typeof RegistroRoute
+  '/restablecer': typeof RestablecerRoute
   '/$': typeof AppSplatRoute
   '/no-access': typeof AppNoAccessRoute
   '/': typeof AppIndexRoute
+  '/admin/asistencia-pendiente': typeof AppAdminAsistenciaPendienteRoute
+  '/admin/becas': typeof AppAdminBecasRoute
   '/admin/configuracion': typeof AppAdminConfiguracionRoute
+  '/admin/consulta-pagos': typeof AppAdminConsultaPagosRoute
   '/admin/cuotas-vencidas': typeof AppAdminCuotasVencidasRoute
   '/admin/facturas': typeof AppAdminFacturasRoute
   '/admin/inscripciones': typeof AppAdminInscripcionesRoute
+  '/admin/lista-espera': typeof AppAdminListaEsperaRoute
   '/admin/pagos': typeof AppAdminPagosRoute
   '/admin/profesores': typeof AppAdminProfesoresRoute
+  '/admin/solicitudes-acceso': typeof AppAdminSolicitudesAccesoRoute
   '/admin/usuarios': typeof AppAdminUsuariosRoute
   '/alumno/asistencias': typeof AppAlumnoAsistenciasRoute
   '/alumno/legajo': typeof AppAlumnoLegajoRoute
+  '/alumno/mis-clases': typeof AppAlumnoMisClasesRoute
   '/alumno/mis-propuestas': typeof AppAlumnoMisPropuestasRoute
   '/alumno/pagos': typeof AppAlumnoPagosRoute
+  '/contaduria/consulta-pagos': typeof AppContaduriaConsultaPagosRoute
   '/contaduria/cuotas-vencidas': typeof AppContaduriaCuotasVencidasRoute
   '/contaduria/facturas': typeof AppContaduriaFacturasRoute
   '/contaduria/inscripciones': typeof AppContaduriaInscripcionesRoute
   '/contaduria/pagos': typeof AppContaduriaPagosRoute
+  '/supervisor/asistencia-pendiente': typeof AppSupervisorAsistenciaPendienteRoute
+  '/supervisor/becas': typeof AppSupervisorBecasRoute
+  '/supervisor/consulta-pagos': typeof AppSupervisorConsultaPagosRoute
+  '/supervisor/facturas': typeof AppSupervisorFacturasRoute
   '/supervisor/inscripciones': typeof AppSupervisorInscripcionesRoute
+  '/supervisor/lista-espera': typeof AppSupervisorListaEsperaRoute
   '/supervisor/pagos': typeof AppSupervisorPagosRoute
   '/supervisor/profesores': typeof AppSupervisorProfesoresRoute
   '/admin': typeof AppAdminIndexRoute
@@ -609,14 +743,18 @@ export interface FileRoutesByTo {
   '/supervisor/asistencia': typeof AppSupervisorAsistenciaIndexRoute
   '/supervisor/ediciones': typeof AppSupervisorEdicionesIndexRoute
   '/supervisor/propuestas': typeof AppSupervisorPropuestasIndexRoute
+  '/admin/clases/$id/asistencia': typeof AppAdminClasesIdAsistenciaRoute
   '/profesor/clases/$id/asistencia': typeof AppProfesorClasesIdAsistenciaRoute
+  '/supervisor/clases/$id/asistencia': typeof AppSupervisorClasesIdAsistenciaRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/cambiar-clave': typeof CambiarClaveRoute
   '/login': typeof LoginRoute
+  '/olvide': typeof OlvideRoute
   '/registro': typeof RegistroRoute
+  '/restablecer': typeof RestablecerRoute
   '/_app/$': typeof AppSplatRoute
   '/_app/admin': typeof AppAdminRouteWithChildren
   '/_app/alumno': typeof AppAlumnoRouteWithChildren
@@ -627,21 +765,28 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/admin/alumnos': typeof AppAdminAlumnosRouteWithChildren
   '/_app/admin/asistencia': typeof AppAdminAsistenciaRouteWithChildren
+  '/_app/admin/asistencia-pendiente': typeof AppAdminAsistenciaPendienteRoute
+  '/_app/admin/becas': typeof AppAdminBecasRoute
   '/_app/admin/configuracion': typeof AppAdminConfiguracionRoute
+  '/_app/admin/consulta-pagos': typeof AppAdminConsultaPagosRoute
   '/_app/admin/cuotas-vencidas': typeof AppAdminCuotasVencidasRoute
   '/_app/admin/ediciones': typeof AppAdminEdicionesRouteWithChildren
   '/_app/admin/facturas': typeof AppAdminFacturasRoute
   '/_app/admin/inscripciones': typeof AppAdminInscripcionesRoute
+  '/_app/admin/lista-espera': typeof AppAdminListaEsperaRoute
   '/_app/admin/pagos': typeof AppAdminPagosRoute
   '/_app/admin/profesores': typeof AppAdminProfesoresRoute
   '/_app/admin/propuestas': typeof AppAdminPropuestasRouteWithChildren
+  '/_app/admin/solicitudes-acceso': typeof AppAdminSolicitudesAccesoRoute
   '/_app/admin/usuarios': typeof AppAdminUsuariosRoute
   '/_app/alumno/asistencias': typeof AppAlumnoAsistenciasRoute
   '/_app/alumno/legajo': typeof AppAlumnoLegajoRoute
+  '/_app/alumno/mis-clases': typeof AppAlumnoMisClasesRoute
   '/_app/alumno/mis-propuestas': typeof AppAlumnoMisPropuestasRoute
   '/_app/alumno/pagos': typeof AppAlumnoPagosRoute
   '/_app/alumno/propuestas': typeof AppAlumnoPropuestasRouteWithChildren
   '/_app/contaduria/alumnos': typeof AppContaduriaAlumnosRouteWithChildren
+  '/_app/contaduria/consulta-pagos': typeof AppContaduriaConsultaPagosRoute
   '/_app/contaduria/cuotas-vencidas': typeof AppContaduriaCuotasVencidasRoute
   '/_app/contaduria/ediciones': typeof AppContaduriaEdicionesRouteWithChildren
   '/_app/contaduria/facturas': typeof AppContaduriaFacturasRoute
@@ -651,8 +796,13 @@ export interface FileRoutesById {
   '/_app/profesor/ediciones': typeof AppProfesorEdicionesRouteWithChildren
   '/_app/supervisor/alumnos': typeof AppSupervisorAlumnosRouteWithChildren
   '/_app/supervisor/asistencia': typeof AppSupervisorAsistenciaRouteWithChildren
+  '/_app/supervisor/asistencia-pendiente': typeof AppSupervisorAsistenciaPendienteRoute
+  '/_app/supervisor/becas': typeof AppSupervisorBecasRoute
+  '/_app/supervisor/consulta-pagos': typeof AppSupervisorConsultaPagosRoute
   '/_app/supervisor/ediciones': typeof AppSupervisorEdicionesRouteWithChildren
+  '/_app/supervisor/facturas': typeof AppSupervisorFacturasRoute
   '/_app/supervisor/inscripciones': typeof AppSupervisorInscripcionesRoute
+  '/_app/supervisor/lista-espera': typeof AppSupervisorListaEsperaRoute
   '/_app/supervisor/pagos': typeof AppSupervisorPagosRoute
   '/_app/supervisor/profesores': typeof AppSupervisorProfesoresRoute
   '/_app/supervisor/propuestas': typeof AppSupervisorPropuestasRouteWithChildren
@@ -687,7 +837,9 @@ export interface FileRoutesById {
   '/_app/supervisor/asistencia/': typeof AppSupervisorAsistenciaIndexRoute
   '/_app/supervisor/ediciones/': typeof AppSupervisorEdicionesIndexRoute
   '/_app/supervisor/propuestas/': typeof AppSupervisorPropuestasIndexRoute
+  '/_app/admin/clases/$id/asistencia': typeof AppAdminClasesIdAsistenciaRoute
   '/_app/profesor/clases/$id/asistencia': typeof AppProfesorClasesIdAsistenciaRoute
+  '/_app/supervisor/clases/$id/asistencia': typeof AppSupervisorClasesIdAsistenciaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -695,7 +847,9 @@ export interface FileRouteTypes {
     | '/'
     | '/cambiar-clave'
     | '/login'
+    | '/olvide'
     | '/registro'
+    | '/restablecer'
     | '/$'
     | '/admin'
     | '/alumno'
@@ -705,21 +859,28 @@ export interface FileRouteTypes {
     | '/supervisor'
     | '/admin/alumnos'
     | '/admin/asistencia'
+    | '/admin/asistencia-pendiente'
+    | '/admin/becas'
     | '/admin/configuracion'
+    | '/admin/consulta-pagos'
     | '/admin/cuotas-vencidas'
     | '/admin/ediciones'
     | '/admin/facturas'
     | '/admin/inscripciones'
+    | '/admin/lista-espera'
     | '/admin/pagos'
     | '/admin/profesores'
     | '/admin/propuestas'
+    | '/admin/solicitudes-acceso'
     | '/admin/usuarios'
     | '/alumno/asistencias'
     | '/alumno/legajo'
+    | '/alumno/mis-clases'
     | '/alumno/mis-propuestas'
     | '/alumno/pagos'
     | '/alumno/propuestas'
     | '/contaduria/alumnos'
+    | '/contaduria/consulta-pagos'
     | '/contaduria/cuotas-vencidas'
     | '/contaduria/ediciones'
     | '/contaduria/facturas'
@@ -729,8 +890,13 @@ export interface FileRouteTypes {
     | '/profesor/ediciones'
     | '/supervisor/alumnos'
     | '/supervisor/asistencia'
+    | '/supervisor/asistencia-pendiente'
+    | '/supervisor/becas'
+    | '/supervisor/consulta-pagos'
     | '/supervisor/ediciones'
+    | '/supervisor/facturas'
     | '/supervisor/inscripciones'
+    | '/supervisor/lista-espera'
     | '/supervisor/pagos'
     | '/supervisor/profesores'
     | '/supervisor/propuestas'
@@ -765,31 +931,47 @@ export interface FileRouteTypes {
     | '/supervisor/asistencia/'
     | '/supervisor/ediciones/'
     | '/supervisor/propuestas/'
+    | '/admin/clases/$id/asistencia'
     | '/profesor/clases/$id/asistencia'
+    | '/supervisor/clases/$id/asistencia'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/cambiar-clave'
     | '/login'
+    | '/olvide'
     | '/registro'
+    | '/restablecer'
     | '/$'
     | '/no-access'
     | '/'
+    | '/admin/asistencia-pendiente'
+    | '/admin/becas'
     | '/admin/configuracion'
+    | '/admin/consulta-pagos'
     | '/admin/cuotas-vencidas'
     | '/admin/facturas'
     | '/admin/inscripciones'
+    | '/admin/lista-espera'
     | '/admin/pagos'
     | '/admin/profesores'
+    | '/admin/solicitudes-acceso'
     | '/admin/usuarios'
     | '/alumno/asistencias'
     | '/alumno/legajo'
+    | '/alumno/mis-clases'
     | '/alumno/mis-propuestas'
     | '/alumno/pagos'
+    | '/contaduria/consulta-pagos'
     | '/contaduria/cuotas-vencidas'
     | '/contaduria/facturas'
     | '/contaduria/inscripciones'
     | '/contaduria/pagos'
+    | '/supervisor/asistencia-pendiente'
+    | '/supervisor/becas'
+    | '/supervisor/consulta-pagos'
+    | '/supervisor/facturas'
     | '/supervisor/inscripciones'
+    | '/supervisor/lista-espera'
     | '/supervisor/pagos'
     | '/supervisor/profesores'
     | '/admin'
@@ -823,13 +1005,17 @@ export interface FileRouteTypes {
     | '/supervisor/asistencia'
     | '/supervisor/ediciones'
     | '/supervisor/propuestas'
+    | '/admin/clases/$id/asistencia'
     | '/profesor/clases/$id/asistencia'
+    | '/supervisor/clases/$id/asistencia'
   id:
     | '__root__'
     | '/_app'
     | '/cambiar-clave'
     | '/login'
+    | '/olvide'
     | '/registro'
+    | '/restablecer'
     | '/_app/$'
     | '/_app/admin'
     | '/_app/alumno'
@@ -840,21 +1026,28 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/admin/alumnos'
     | '/_app/admin/asistencia'
+    | '/_app/admin/asistencia-pendiente'
+    | '/_app/admin/becas'
     | '/_app/admin/configuracion'
+    | '/_app/admin/consulta-pagos'
     | '/_app/admin/cuotas-vencidas'
     | '/_app/admin/ediciones'
     | '/_app/admin/facturas'
     | '/_app/admin/inscripciones'
+    | '/_app/admin/lista-espera'
     | '/_app/admin/pagos'
     | '/_app/admin/profesores'
     | '/_app/admin/propuestas'
+    | '/_app/admin/solicitudes-acceso'
     | '/_app/admin/usuarios'
     | '/_app/alumno/asistencias'
     | '/_app/alumno/legajo'
+    | '/_app/alumno/mis-clases'
     | '/_app/alumno/mis-propuestas'
     | '/_app/alumno/pagos'
     | '/_app/alumno/propuestas'
     | '/_app/contaduria/alumnos'
+    | '/_app/contaduria/consulta-pagos'
     | '/_app/contaduria/cuotas-vencidas'
     | '/_app/contaduria/ediciones'
     | '/_app/contaduria/facturas'
@@ -864,8 +1057,13 @@ export interface FileRouteTypes {
     | '/_app/profesor/ediciones'
     | '/_app/supervisor/alumnos'
     | '/_app/supervisor/asistencia'
+    | '/_app/supervisor/asistencia-pendiente'
+    | '/_app/supervisor/becas'
+    | '/_app/supervisor/consulta-pagos'
     | '/_app/supervisor/ediciones'
+    | '/_app/supervisor/facturas'
     | '/_app/supervisor/inscripciones'
+    | '/_app/supervisor/lista-espera'
     | '/_app/supervisor/pagos'
     | '/_app/supervisor/profesores'
     | '/_app/supervisor/propuestas'
@@ -900,14 +1098,18 @@ export interface FileRouteTypes {
     | '/_app/supervisor/asistencia/'
     | '/_app/supervisor/ediciones/'
     | '/_app/supervisor/propuestas/'
+    | '/_app/admin/clases/$id/asistencia'
     | '/_app/profesor/clases/$id/asistencia'
+    | '/_app/supervisor/clases/$id/asistencia'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   CambiarClaveRoute: typeof CambiarClaveRoute
   LoginRoute: typeof LoginRoute
+  OlvideRoute: typeof OlvideRoute
   RegistroRoute: typeof RegistroRoute
+  RestablecerRoute: typeof RestablecerRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -933,11 +1135,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/olvide': {
+      id: '/olvide'
+      path: '/olvide'
+      fullPath: '/olvide'
+      preLoaderRoute: typeof OlvideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/registro': {
       id: '/registro'
       path: '/registro'
       fullPath: '/registro'
       preLoaderRoute: typeof RegistroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/restablecer': {
+      id: '/restablecer'
+      path: '/restablecer'
+      fullPath: '/restablecer'
+      preLoaderRoute: typeof RestablecerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -1017,11 +1233,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminAsistenciaRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/asistencia-pendiente': {
+      id: '/_app/admin/asistencia-pendiente'
+      path: '/asistencia-pendiente'
+      fullPath: '/admin/asistencia-pendiente'
+      preLoaderRoute: typeof AppAdminAsistenciaPendienteRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/becas': {
+      id: '/_app/admin/becas'
+      path: '/becas'
+      fullPath: '/admin/becas'
+      preLoaderRoute: typeof AppAdminBecasRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/configuracion': {
       id: '/_app/admin/configuracion'
       path: '/configuracion'
       fullPath: '/admin/configuracion'
       preLoaderRoute: typeof AppAdminConfiguracionRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/consulta-pagos': {
+      id: '/_app/admin/consulta-pagos'
+      path: '/consulta-pagos'
+      fullPath: '/admin/consulta-pagos'
+      preLoaderRoute: typeof AppAdminConsultaPagosRouteImport
       parentRoute: typeof AppAdminRoute
     }
     '/_app/admin/cuotas-vencidas': {
@@ -1052,6 +1289,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminInscripcionesRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/lista-espera': {
+      id: '/_app/admin/lista-espera'
+      path: '/lista-espera'
+      fullPath: '/admin/lista-espera'
+      preLoaderRoute: typeof AppAdminListaEsperaRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/pagos': {
       id: '/_app/admin/pagos'
       path: '/pagos'
@@ -1071,6 +1315,13 @@ declare module '@tanstack/react-router' {
       path: '/propuestas'
       fullPath: '/admin/propuestas'
       preLoaderRoute: typeof AppAdminPropuestasRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/solicitudes-acceso': {
+      id: '/_app/admin/solicitudes-acceso'
+      path: '/solicitudes-acceso'
+      fullPath: '/admin/solicitudes-acceso'
+      preLoaderRoute: typeof AppAdminSolicitudesAccesoRouteImport
       parentRoute: typeof AppAdminRoute
     }
     '/_app/admin/usuarios': {
@@ -1099,6 +1350,13 @@ declare module '@tanstack/react-router' {
       path: '/legajo'
       fullPath: '/alumno/legajo'
       preLoaderRoute: typeof AppAlumnoLegajoRouteImport
+      parentRoute: typeof AppAlumnoRoute
+    }
+    '/_app/alumno/mis-clases': {
+      id: '/_app/alumno/mis-clases'
+      path: '/mis-clases'
+      fullPath: '/alumno/mis-clases'
+      preLoaderRoute: typeof AppAlumnoMisClasesRouteImport
       parentRoute: typeof AppAlumnoRoute
     }
     '/_app/alumno/mis-propuestas': {
@@ -1134,6 +1392,13 @@ declare module '@tanstack/react-router' {
       path: '/alumnos'
       fullPath: '/contaduria/alumnos'
       preLoaderRoute: typeof AppContaduriaAlumnosRouteImport
+      parentRoute: typeof AppContaduriaRoute
+    }
+    '/_app/contaduria/consulta-pagos': {
+      id: '/_app/contaduria/consulta-pagos'
+      path: '/consulta-pagos'
+      fullPath: '/contaduria/consulta-pagos'
+      preLoaderRoute: typeof AppContaduriaConsultaPagosRouteImport
       parentRoute: typeof AppContaduriaRoute
     }
     '/_app/contaduria/cuotas-vencidas': {
@@ -1213,6 +1478,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSupervisorAsistenciaRouteImport
       parentRoute: typeof AppSupervisorRoute
     }
+    '/_app/supervisor/asistencia-pendiente': {
+      id: '/_app/supervisor/asistencia-pendiente'
+      path: '/asistencia-pendiente'
+      fullPath: '/supervisor/asistencia-pendiente'
+      preLoaderRoute: typeof AppSupervisorAsistenciaPendienteRouteImport
+      parentRoute: typeof AppSupervisorRoute
+    }
+    '/_app/supervisor/becas': {
+      id: '/_app/supervisor/becas'
+      path: '/becas'
+      fullPath: '/supervisor/becas'
+      preLoaderRoute: typeof AppSupervisorBecasRouteImport
+      parentRoute: typeof AppSupervisorRoute
+    }
+    '/_app/supervisor/consulta-pagos': {
+      id: '/_app/supervisor/consulta-pagos'
+      path: '/consulta-pagos'
+      fullPath: '/supervisor/consulta-pagos'
+      preLoaderRoute: typeof AppSupervisorConsultaPagosRouteImport
+      parentRoute: typeof AppSupervisorRoute
+    }
     '/_app/supervisor/ediciones': {
       id: '/_app/supervisor/ediciones'
       path: '/ediciones'
@@ -1220,11 +1506,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSupervisorEdicionesRouteImport
       parentRoute: typeof AppSupervisorRoute
     }
+    '/_app/supervisor/facturas': {
+      id: '/_app/supervisor/facturas'
+      path: '/facturas'
+      fullPath: '/supervisor/facturas'
+      preLoaderRoute: typeof AppSupervisorFacturasRouteImport
+      parentRoute: typeof AppSupervisorRoute
+    }
     '/_app/supervisor/inscripciones': {
       id: '/_app/supervisor/inscripciones'
       path: '/inscripciones'
       fullPath: '/supervisor/inscripciones'
       preLoaderRoute: typeof AppSupervisorInscripcionesRouteImport
+      parentRoute: typeof AppSupervisorRoute
+    }
+    '/_app/supervisor/lista-espera': {
+      id: '/_app/supervisor/lista-espera'
+      path: '/lista-espera'
+      fullPath: '/supervisor/lista-espera'
+      preLoaderRoute: typeof AppSupervisorListaEsperaRouteImport
       parentRoute: typeof AppSupervisorRoute
     }
     '/_app/supervisor/pagos': {
@@ -1430,12 +1730,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSupervisorPropuestasIdRouteImport
       parentRoute: typeof AppSupervisorPropuestasRoute
     }
+    '/_app/admin/clases/$id/asistencia': {
+      id: '/_app/admin/clases/$id/asistencia'
+      path: '/clases/$id/asistencia'
+      fullPath: '/admin/clases/$id/asistencia'
+      preLoaderRoute: typeof AppAdminClasesIdAsistenciaRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/profesor/clases/$id/asistencia': {
       id: '/_app/profesor/clases/$id/asistencia'
       path: '/$id/asistencia'
       fullPath: '/profesor/clases/$id/asistencia'
       preLoaderRoute: typeof AppProfesorClasesIdAsistenciaRouteImport
       parentRoute: typeof AppProfesorClasesRoute
+    }
+    '/_app/supervisor/clases/$id/asistencia': {
+      id: '/_app/supervisor/clases/$id/asistencia'
+      path: '/clases/$id/asistencia'
+      fullPath: '/supervisor/clases/$id/asistencia'
+      preLoaderRoute: typeof AppSupervisorClasesIdAsistenciaRouteImport
+      parentRoute: typeof AppSupervisorRoute
     }
   }
 }
@@ -1496,31 +1810,43 @@ const AppAdminPropuestasRouteWithChildren =
 interface AppAdminRouteChildren {
   AppAdminAlumnosRoute: typeof AppAdminAlumnosRouteWithChildren
   AppAdminAsistenciaRoute: typeof AppAdminAsistenciaRouteWithChildren
+  AppAdminAsistenciaPendienteRoute: typeof AppAdminAsistenciaPendienteRoute
+  AppAdminBecasRoute: typeof AppAdminBecasRoute
   AppAdminConfiguracionRoute: typeof AppAdminConfiguracionRoute
+  AppAdminConsultaPagosRoute: typeof AppAdminConsultaPagosRoute
   AppAdminCuotasVencidasRoute: typeof AppAdminCuotasVencidasRoute
   AppAdminEdicionesRoute: typeof AppAdminEdicionesRouteWithChildren
   AppAdminFacturasRoute: typeof AppAdminFacturasRoute
   AppAdminInscripcionesRoute: typeof AppAdminInscripcionesRoute
+  AppAdminListaEsperaRoute: typeof AppAdminListaEsperaRoute
   AppAdminPagosRoute: typeof AppAdminPagosRoute
   AppAdminProfesoresRoute: typeof AppAdminProfesoresRoute
   AppAdminPropuestasRoute: typeof AppAdminPropuestasRouteWithChildren
+  AppAdminSolicitudesAccesoRoute: typeof AppAdminSolicitudesAccesoRoute
   AppAdminUsuariosRoute: typeof AppAdminUsuariosRoute
   AppAdminIndexRoute: typeof AppAdminIndexRoute
+  AppAdminClasesIdAsistenciaRoute: typeof AppAdminClasesIdAsistenciaRoute
 }
 
 const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminAlumnosRoute: AppAdminAlumnosRouteWithChildren,
   AppAdminAsistenciaRoute: AppAdminAsistenciaRouteWithChildren,
+  AppAdminAsistenciaPendienteRoute: AppAdminAsistenciaPendienteRoute,
+  AppAdminBecasRoute: AppAdminBecasRoute,
   AppAdminConfiguracionRoute: AppAdminConfiguracionRoute,
+  AppAdminConsultaPagosRoute: AppAdminConsultaPagosRoute,
   AppAdminCuotasVencidasRoute: AppAdminCuotasVencidasRoute,
   AppAdminEdicionesRoute: AppAdminEdicionesRouteWithChildren,
   AppAdminFacturasRoute: AppAdminFacturasRoute,
   AppAdminInscripcionesRoute: AppAdminInscripcionesRoute,
+  AppAdminListaEsperaRoute: AppAdminListaEsperaRoute,
   AppAdminPagosRoute: AppAdminPagosRoute,
   AppAdminProfesoresRoute: AppAdminProfesoresRoute,
   AppAdminPropuestasRoute: AppAdminPropuestasRouteWithChildren,
+  AppAdminSolicitudesAccesoRoute: AppAdminSolicitudesAccesoRoute,
   AppAdminUsuariosRoute: AppAdminUsuariosRoute,
   AppAdminIndexRoute: AppAdminIndexRoute,
+  AppAdminClasesIdAsistenciaRoute: AppAdminClasesIdAsistenciaRoute,
 }
 
 const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
@@ -1543,6 +1869,7 @@ const AppAlumnoPropuestasRouteWithChildren =
 interface AppAlumnoRouteChildren {
   AppAlumnoAsistenciasRoute: typeof AppAlumnoAsistenciasRoute
   AppAlumnoLegajoRoute: typeof AppAlumnoLegajoRoute
+  AppAlumnoMisClasesRoute: typeof AppAlumnoMisClasesRoute
   AppAlumnoMisPropuestasRoute: typeof AppAlumnoMisPropuestasRoute
   AppAlumnoPagosRoute: typeof AppAlumnoPagosRoute
   AppAlumnoPropuestasRoute: typeof AppAlumnoPropuestasRouteWithChildren
@@ -1552,6 +1879,7 @@ interface AppAlumnoRouteChildren {
 const AppAlumnoRouteChildren: AppAlumnoRouteChildren = {
   AppAlumnoAsistenciasRoute: AppAlumnoAsistenciasRoute,
   AppAlumnoLegajoRoute: AppAlumnoLegajoRoute,
+  AppAlumnoMisClasesRoute: AppAlumnoMisClasesRoute,
   AppAlumnoMisPropuestasRoute: AppAlumnoMisPropuestasRoute,
   AppAlumnoPagosRoute: AppAlumnoPagosRoute,
   AppAlumnoPropuestasRoute: AppAlumnoPropuestasRouteWithChildren,
@@ -1593,6 +1921,7 @@ const AppContaduriaEdicionesRouteWithChildren =
 
 interface AppContaduriaRouteChildren {
   AppContaduriaAlumnosRoute: typeof AppContaduriaAlumnosRouteWithChildren
+  AppContaduriaConsultaPagosRoute: typeof AppContaduriaConsultaPagosRoute
   AppContaduriaCuotasVencidasRoute: typeof AppContaduriaCuotasVencidasRoute
   AppContaduriaEdicionesRoute: typeof AppContaduriaEdicionesRouteWithChildren
   AppContaduriaFacturasRoute: typeof AppContaduriaFacturasRoute
@@ -1603,6 +1932,7 @@ interface AppContaduriaRouteChildren {
 
 const AppContaduriaRouteChildren: AppContaduriaRouteChildren = {
   AppContaduriaAlumnosRoute: AppContaduriaAlumnosRouteWithChildren,
+  AppContaduriaConsultaPagosRoute: AppContaduriaConsultaPagosRoute,
   AppContaduriaCuotasVencidasRoute: AppContaduriaCuotasVencidasRoute,
   AppContaduriaEdicionesRoute: AppContaduriaEdicionesRouteWithChildren,
   AppContaduriaFacturasRoute: AppContaduriaFacturasRoute,
@@ -1721,23 +2051,35 @@ const AppSupervisorPropuestasRouteWithChildren =
 interface AppSupervisorRouteChildren {
   AppSupervisorAlumnosRoute: typeof AppSupervisorAlumnosRouteWithChildren
   AppSupervisorAsistenciaRoute: typeof AppSupervisorAsistenciaRouteWithChildren
+  AppSupervisorAsistenciaPendienteRoute: typeof AppSupervisorAsistenciaPendienteRoute
+  AppSupervisorBecasRoute: typeof AppSupervisorBecasRoute
+  AppSupervisorConsultaPagosRoute: typeof AppSupervisorConsultaPagosRoute
   AppSupervisorEdicionesRoute: typeof AppSupervisorEdicionesRouteWithChildren
+  AppSupervisorFacturasRoute: typeof AppSupervisorFacturasRoute
   AppSupervisorInscripcionesRoute: typeof AppSupervisorInscripcionesRoute
+  AppSupervisorListaEsperaRoute: typeof AppSupervisorListaEsperaRoute
   AppSupervisorPagosRoute: typeof AppSupervisorPagosRoute
   AppSupervisorProfesoresRoute: typeof AppSupervisorProfesoresRoute
   AppSupervisorPropuestasRoute: typeof AppSupervisorPropuestasRouteWithChildren
   AppSupervisorIndexRoute: typeof AppSupervisorIndexRoute
+  AppSupervisorClasesIdAsistenciaRoute: typeof AppSupervisorClasesIdAsistenciaRoute
 }
 
 const AppSupervisorRouteChildren: AppSupervisorRouteChildren = {
   AppSupervisorAlumnosRoute: AppSupervisorAlumnosRouteWithChildren,
   AppSupervisorAsistenciaRoute: AppSupervisorAsistenciaRouteWithChildren,
+  AppSupervisorAsistenciaPendienteRoute: AppSupervisorAsistenciaPendienteRoute,
+  AppSupervisorBecasRoute: AppSupervisorBecasRoute,
+  AppSupervisorConsultaPagosRoute: AppSupervisorConsultaPagosRoute,
   AppSupervisorEdicionesRoute: AppSupervisorEdicionesRouteWithChildren,
+  AppSupervisorFacturasRoute: AppSupervisorFacturasRoute,
   AppSupervisorInscripcionesRoute: AppSupervisorInscripcionesRoute,
+  AppSupervisorListaEsperaRoute: AppSupervisorListaEsperaRoute,
   AppSupervisorPagosRoute: AppSupervisorPagosRoute,
   AppSupervisorProfesoresRoute: AppSupervisorProfesoresRoute,
   AppSupervisorPropuestasRoute: AppSupervisorPropuestasRouteWithChildren,
   AppSupervisorIndexRoute: AppSupervisorIndexRoute,
+  AppSupervisorClasesIdAsistenciaRoute: AppSupervisorClasesIdAsistenciaRoute,
 }
 
 const AppSupervisorRouteWithChildren = AppSupervisorRoute._addFileChildren(
@@ -1774,7 +2116,9 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   CambiarClaveRoute: CambiarClaveRoute,
   LoginRoute: LoginRoute,
+  OlvideRoute: OlvideRoute,
   RegistroRoute: RegistroRoute,
+  RestablecerRoute: RestablecerRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

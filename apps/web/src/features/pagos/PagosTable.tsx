@@ -13,6 +13,7 @@ import { ReasonDialog } from '../../components/ReasonDialog';
 import { StateChip } from '../../components/StateChip';
 import { formatDate, formatMoney } from '../../lib/format';
 import { PagoEstadoChip } from '../status/StatusChips';
+import { BecaImporte } from '../becas/BecaImporte';
 import { useApprovePago, useRejectPago } from './pagos.queries';
 import { canValidatePago } from './pagos.rules';
 
@@ -87,10 +88,12 @@ export function PagosTable({ pagos, role, loading, onOpen }: PagosTableProps) {
     {
       field: 'importe',
       headerName: 'Importe',
-      width: 130,
+      width: 230,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (value: number) => formatMoney(value),
+      renderCell: ({ row }) => (
+        <BecaImporte importe={row.importe} importeOriginal={row.cuotaImporteOriginal} align="right" />
+      ),
     },
     { field: 'medioPago', headerName: 'Medio', width: 150 },
     {
@@ -102,13 +105,18 @@ export function PagosTable({ pagos, role, loading, onOpen }: PagosTableProps) {
     {
       field: 'extras',
       headerName: '',
-      width: 120,
+      width: 150,
       sortable: false,
       valueGetter: (_value, row) => [row.tieneComprobante && 'comprobante', row.solicitaFactura && 'factura'].filter(Boolean).join(' '),
       renderCell: ({ row }) => (
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', height: '100%' }}>
           {row.tieneComprobante && <Paperclip size={14} aria-label="Tiene comprobante" />}
-          {row.solicitaFactura && <StateChip tone="info" label="Factura" />}
+          {row.solicitaFactura && (
+            <StateChip
+              tone={row.facturaEstado === 'GESTIONADA' ? 'success' : 'info'}
+              label={row.facturaEstado === 'GESTIONADA' ? 'Factura lista' : 'Factura'}
+            />
+          )}
         </Stack>
       ),
     },

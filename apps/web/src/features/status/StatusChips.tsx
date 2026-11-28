@@ -1,5 +1,8 @@
 import { StateChip, type Tone } from '../../components/StateChip';
 import type { CuotaCondicion, InscripcionEstado, ComponenteEstado } from '../../api/inscripciones';
+import type { ClaseAsistenciaEstado } from '../../api/asistencia';
+import type { FacturaEstadoFiltro } from '../../api/pagos';
+import type { SolicitudBecaEstado } from '../../api/inscripciones';
 import type { EdicionEstado } from '../../api/ediciones';
 import type { PagoEstado } from '../../api/pagos';
 import type { AlumnoEstado } from '../../api/alumnos';
@@ -45,6 +48,27 @@ const CONDICION: Record<CuotaCondicion, ChipDef> = {
   ANULADA: { tone: 'neutral', label: 'Anulada' },
 };
 
+const SOLICITUD_BECA: Record<SolicitudBecaEstado, ChipDef> = {
+  PENDIENTE: { tone: 'warning', label: 'Beca en evaluación' },
+  APROBADA: { tone: 'success', label: 'Beca aprobada' },
+  RECHAZADA: { tone: 'error', label: 'Beca rechazada' },
+  CANCELADA: { tone: 'neutral', label: 'Beca cancelada' },
+};
+
+const FACTURA: Record<FacturaEstadoFiltro, ChipDef> = {
+  SIN_SOLICITUD: { tone: 'neutral', label: 'Sin solicitud' },
+  PENDIENTE: { tone: 'warning', label: 'Pendiente' },
+  GESTIONADA: { tone: 'success', label: 'Gestionada' },
+};
+
+const CLASE_ASISTENCIA: Record<ClaseAsistenciaEstado, ChipDef> = {
+  CARGADA: { tone: 'success', label: 'Cargada' },
+  PENDIENTE: { tone: 'warning', label: 'Pendiente' },
+  HOY: { tone: 'info', label: 'Hoy' },
+  FUTURA: { tone: 'neutral', label: 'Futura' },
+  NO_REQUERIDA: { tone: 'neutral', label: 'No requerida' },
+};
+
 const labelsOf = <K extends string>(defs: Record<K, ChipDef>) =>
   Object.fromEntries(Object.entries<ChipDef>(defs).map(([key, def]) => [key, def.label])) as Record<
     K,
@@ -54,6 +78,21 @@ const labelsOf = <K extends string>(defs: Record<K, ChipDef>) =>
 export const INSCRIPCION_LABELS = labelsOf(INSCRIPCION);
 export const EDICION_LABELS = labelsOf(EDICION);
 export const PAGO_LABELS = labelsOf(PAGO);
+export const SOLICITUD_BECA_LABELS = labelsOf(SOLICITUD_BECA);
+export const FACTURA_LABELS = labelsOf(FACTURA);
+
+export function SolicitudBecaEstadoChip({ estado }: { estado: SolicitudBecaEstado }) {
+  return <StateChip {...SOLICITUD_BECA[estado]} pulse={estado === 'PENDIENTE'} />;
+}
+
+/** `null` es un pago sin solicitud de factura. */
+export function FacturaEstadoChip({ estado }: { estado: FacturaEstadoFiltro | null }) {
+  return <StateChip {...FACTURA[estado ?? 'SIN_SOLICITUD']} />;
+}
+
+export function ClaseAsistenciaChip({ estado }: { estado: ClaseAsistenciaEstado }) {
+  return <StateChip {...CLASE_ASISTENCIA[estado]} />;
+}
 
 export function InscripcionEstadoChip({ estado }: { estado: InscripcionEstado }) {
   return <StateChip {...INSCRIPCION[estado]} />;

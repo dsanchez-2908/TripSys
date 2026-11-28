@@ -21,11 +21,21 @@ describe('dashboards por rol (e2e)', () => {
     expect(admin.role).toBe('ADMINISTRADOR');
     expect(admin).toEqual(expect.objectContaining({ alumnosActivos: expect.any(Number), pagosPendientesValidar: expect.any(Object), edicionesConCupo: expect.any(Array), inscripcionesRecientes: expect.any(Array) }));
     expect(admin.inscripcionesRecientes.length).toBeGreaterThan(0);
+    expect(admin).toEqual(
+      expect.objectContaining({
+        asistenciaPendiente: expect.objectContaining({ totalClases: expect.any(Number), profesores: expect.any(Array) }),
+        becasPendientes: expect.objectContaining({ total: expect.any(Number) }),
+        listaEspera: expect.objectContaining({ totalAlumnos: expect.any(Number), propuestas: expect.any(Array) }),
+      }),
+    );
+    expect(admin.listaEspera.totalAlumnos).toBeGreaterThanOrEqual(1);
 
     const supervisor = (await (await t.sessionFor('supervisor')).get('/api/dashboard').expect(200)).body;
     expect(supervisor.role).toBe('SUPERVISOR');
     expect(supervisor.listasEspera.some((item: { enEspera: number }) => item.enEspera === 1)).toBe(true);
     expect(supervisor.ocupacion[0]).toHaveProperty('porcentaje');
+    expect(supervisor.asistenciaPendiente).toBeDefined();
+    expect(supervisor.becasPendientes).toBeDefined();
 
     const contaduria = (await (await t.sessionFor('contaduria')).get('/api/dashboard').expect(200)).body;
     expect(contaduria).toEqual(expect.objectContaining({ role: 'CONTADURIA', facturasPendientes: expect.any(Object), cuotasVencidas: expect.any(Object) }));

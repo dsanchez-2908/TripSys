@@ -12,6 +12,20 @@ export const INSCRIPCION_ESTADOS = [
 ] as const;
 export type InscripcionEstado = (typeof INSCRIPCION_ESTADOS)[number];
 
+export type SolicitudBecaEstado = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'CANCELADA';
+export type BecaAplicaA = 'TODO' | 'MATRICULA' | 'CUOTAS';
+
+/** Resumen de la solicitud de beca que viaja dentro de cada inscripción. */
+export type SolicitudBecaResumen = {
+  id: number;
+  estado: SolicitudBecaEstado;
+  porcentaje: number | null;
+  monto: number | null;
+  aplicaA: BecaAplicaA | null;
+  /** Motivo del rechazo, u observación si fue aprobada. */
+  motivo: string | null;
+};
+
 export type Inscripcion = {
   id: number;
   alumnoId: number;
@@ -36,6 +50,7 @@ export type Inscripcion = {
   motivoCierre: string | null;
   becaId: number | null;
   beca: string | null;
+  solicitudBeca: SolicitudBecaResumen | null;
 };
 
 export type InscripcionFilter = {
@@ -54,6 +69,8 @@ export type Cuota = {
   numero: number;
   concepto: string;
   importe: number;
+  /** Importe antes de la beca; null si no tuvo descuento. */
+  importeOriginal: number | null;
   vencimiento: string;
   estado: CuotaEstado;
   condicion: CuotaCondicion;

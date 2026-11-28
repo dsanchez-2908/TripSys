@@ -1,4 +1,5 @@
 import type { CuotaEstado, InscripcionEstado } from './inscripcion.domain.js';
+import type { BecaAplicaA, BecaDecision } from '../propuestas/arancel.domain.js';
 import type { ModoInscripcion } from '../propuestas/propuestas.repository.js';
 
 export type Inscripcion = {
@@ -25,6 +26,17 @@ export type Inscripcion = {
   motivoCierre: string | null;
   becaId: number | null;
   beca: string | null;
+  /** Pedido de beca del alumno (evaluado por Administración/Supervisión), si lo hubo. */
+  solicitudBeca: SolicitudBecaResumen | null;
+};
+
+export type SolicitudBecaResumen = {
+  id: number;
+  estado: 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'CANCELADA';
+  porcentaje: number | null;
+  monto: number | null;
+  aplicaA: BecaAplicaA | null;
+  motivo: string | null;
 };
 
 export type InscripcionFilter = {
@@ -43,9 +55,11 @@ export type Cuota = {
   importe: number;
   vencimiento: string;
   estado: CuotaEstado;
+  /** Importe antes del descuento de una beca evaluada (null si no hubo descuento). */
+  importeOriginal: number | null;
 };
 
-export type NewCuota = Omit<Cuota, 'id' | 'inscripcionId' | 'estado'>;
+export type NewCuota = Omit<Cuota, 'id' | 'inscripcionId' | 'estado' | 'importeOriginal'> & { importeOriginal?: number | null };
 
 export type ComponenteEstado = 'CONFIRMADA' | 'LISTA_ESPERA' | 'APROBADA' | 'INCOMPLETA' | 'CANCELADA';
 
@@ -93,8 +107,15 @@ export abstract class InscripcionesRepository {
   abstract findCuota(id: number): Promise<Cuota | null>;
   abstract markCuotaPagada(id: number): Promise<void>;
   abstract annulPendingCuotas(inscripcionId: number): Promise<void>;
+  /** Aplica el descuento de una beca a una cuota pendiente (guarda el importe original; en 0 la anula). */
+  abstract discountCuota(id: number, importe: number): Promise<void>;
+  /** Descuento aprobado de la solicitud de beca, aún no volcado a cuotas (para armar el plan al salir de la lista de espera). */
+  abstract approvedScholarship(inscripcionId: number): Promise<BecaDecision | null>;
+  abstract restartReservation(id: number, reservaVence: Date | null): Promise<void>;
+  /** Una inscripción cancelada deja sin efecto su pedido de beca pendiente. */
+  abstract cancelPendingScholarship(inscripcionId: number): Promise<void>;
 
-  /** Reservas vencidas sin ningún pago esperando validación. */
+  /** Reservas vencidas sin ningún pago esperando validación ni beca en evaluación. */
   abstract expiredReservations(now: Date): Promise<number[]>;
   /** Inscripciones confirmadas con al menos una cuota pendiente (candidatas al barrido de tolerancia). */
   abstract confirmedWithPendingCuotas(): Promise<number[]>;

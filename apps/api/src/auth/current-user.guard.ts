@@ -6,7 +6,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Clock } from '../common/clock.js';
 import { UsersRepository } from '../users/users.repository.js';
+import { isProvisionalExpired } from './provisional-password.js';
 import type { AuthenticatedRequest } from './authenticated-request.js';
 import { ALLOW_PASSWORD_CHANGE_KEY, IS_PUBLIC_KEY, readFlag } from './decorators.js';
 
@@ -22,6 +24,7 @@ export class CurrentUserGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly users: UsersRepository,
+    private readonly clock: Clock,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -30,6 +33,10 @@ export class CurrentUserGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const user = await this.users.findById(request.userId);
     if (!user || !user.active) throw new UnauthorizedException('La sesión no es válida o venció');
+    if (isProvisionalExpired(user.mustChangePassword, user.provisionalDeadline, this.clock.now())) {
+      await this.users.blockForExpiredPassword(user.id);
+      throw new UnauthorizedException('La sesión no es válida o venció');
+    }
 
     request.currentUser = {
       id: user.id,

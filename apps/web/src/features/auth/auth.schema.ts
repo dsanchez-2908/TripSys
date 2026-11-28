@@ -34,3 +34,28 @@ export const changePasswordSchema = z
     path: ['newPassword'],
     message: 'La clave nueva debe ser distinta de la actual',
   });
+
+export const recoveryRequestSchema = z.object({
+  identifier: z.string().trim().min(1, 'Ingresá tu usuario o tu email').max(200),
+});
+
+export const accessRequestSchema = z.object({
+  nombre: z.string().trim().min(1, 'Ingresá tu nombre completo').max(150),
+  contacto: z
+    .string()
+    .trim()
+    .min(3, 'Ingresá un email o un teléfono para comunicarnos con vos')
+    .max(200),
+  identificador: z.string().trim().max(200),
+  mensaje: z.string().trim().max(500, 'Máximo 500 caracteres'),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    newPassword: z.string().min(1, 'Ingresá la clave nueva'),
+    confirmPassword: z.string().min(1, 'Repetí la clave nueva'),
+  })
+  .refine((value) => value.newPassword === value.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Las claves no coinciden',
+  });

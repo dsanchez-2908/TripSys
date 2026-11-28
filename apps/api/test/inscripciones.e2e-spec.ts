@@ -54,12 +54,41 @@ describe('inscripciones: cupo, lista de espera y confirmación (e2e)', () => {
     const third = (await enroll(c!, edicionId).expect(201)).body;
     expect([first.estado, second.estado, third.estado]).toEqual(['PENDIENTE_PAGO', 'LISTA_ESPERA', 'LISTA_ESPERA']);
 
+    t.emails.clear();
     await admin.post(`/api/inscripciones/${first.id}/cancelar`).send({ motivo: 'Desistió' }).expect(200);
     expect((await admin.get(`/api/inscripciones/${second.id}`)).body).toMatchObject({ estado: 'PENDIENTE_PAGO', ordenEspera: null });
     expect((await admin.get(`/api/inscripciones/${third.id}`)).body).toMatchObject({ estado: 'LISTA_ESPERA', ordenEspera: 2 });
 
+    // Quien obtiene la vacante recibe un mail para que informe el pago; el resto sigue esperando sin aviso.
+    expect(t.emails.sent).toHaveLength(1);
+    expect(t.emails.last().to).toEqual([expect.stringContaining('@escuelatip.test')]);
+    expect(t.emails.last().subject).toContain('vacante');
+    expect(t.emails.last().text).toContain('Tenés hasta el');
+
     const cuotasPromovida = await admin.get(`/api/inscripciones/${second.id}/cuotas`).expect(200);
     expect(cuotasPromovida.body).toHaveLength(1);
+  });
+
+  it('agrupa las ediciones con alumnos en espera por propuesta y expone sus contactos', async () => {
+    const { id: propuestaId } = await createPropuesta(admin);
+    const uno = await createEdicionAbierta(admin, t, propuestaId, { cupo: 1 });
+    const dos = await createEdicionAbierta(admin, t, propuestaId, { cupo: 1 });
+    const [a, b, c, d] = await aluminos(4);
+    await enroll(a!, uno.id).expect(201);
+    await enroll(b!, uno.id).expect(201);
+    await enroll(c!, dos.id).expect(201);
+    await enroll(d!, dos.id).expect(201);
+
+    const supervisor = await t.sessionFor('supervisor');
+    const resumen = (await supervisor.get('/api/inscripciones/lista-espera/resumen').expect(200)).body as { propuestaId: number; totalEnEspera: number; ediciones: { edicionId: number; enEspera: number }[] }[];
+    const grupo = resumen.find((item) => item.propuestaId === propuestaId)!;
+    expect(grupo.totalEnEspera).toBe(2);
+    expect(grupo.ediciones.map((edicion) => edicion.edicionId).sort()).toEqual([uno.id, dos.id].sort());
+
+    const contactos = (await supervisor.get(`/api/inscripciones/lista-espera/contactos?propuestaId=${propuestaId}`).expect(200)).body as { email: string | null; orden: number }[];
+    expect(contactos).toHaveLength(2);
+    expect(contactos.every((contacto) => contacto.email?.endsWith('@escuelatip.test'))).toBe(true);
+    await (await t.sessionFor('contaduria')).get('/api/inscripciones/lista-espera/resumen').expect(403);
   });
 
   it('con inscripciones simultáneas nunca se supera el cupo (concurrencia)', async () => {

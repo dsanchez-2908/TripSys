@@ -26,6 +26,12 @@ export type ClaseContext = {
   horaInicio: string;
   horaFin: string;
   tema: string | null;
+  profesor: string;
+  esVirtual: boolean;
+  linkProfesor: string | null;
+  linkAlumnos: string | null;
+  /** Alumnos que ya tienen asistencia cargada en la clase. */
+  registrados: number;
 };
 
 export type ProximaClase = ClaseContext & { alumnos: number };
@@ -43,6 +49,7 @@ export type ClaseRoster = {
   clase: ClaseContext;
   alumnos: RosterEntry[];
   puedeTomarAsistencia: boolean;
+  asistenciaCargada: boolean;
 };
 
 export type ResumenAlumno = {

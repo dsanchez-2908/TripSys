@@ -50,13 +50,19 @@ describe('profesores y alumnos (e2e)', () => {
     const admin = await t.sessionFor('admin');
     const created = await admin
       .post('/api/alumnos')
-      .send({ username: 'tomas.rios', provisionalPassword: 'Provisoria-1!', nombre: 'Tomás', apellido: 'Ríos', dni: '40111222' })
+      .send({ username: 'tomas.rios', provisionalPassword: 'Provisoria-1!', nombre: 'Tomás', apellido: 'Ríos', dni: '40111222', email: 'tomas@escuelatip.test' })
       .expect(201);
     expect(created.body).toMatchObject({ estado: 'INACTIVO', perfilCompleto: false, dni: '40111222' });
+    expect(t.emails.last().to).toEqual(['tomas@escuelatip.test']);
+    expect(t.emails.last().text).toContain('Provisoria-1!');
 
     await admin
       .post('/api/alumnos')
-      .send({ username: 'tomas.rios2', provisionalPassword: 'Provisoria-1!', nombre: 'Tomás', apellido: 'Ríos', dni: '40111222' })
+      .send({ username: 'tomas.rios3', provisionalPassword: 'Provisoria-1!', nombre: 'Tomás', apellido: 'Ríos', dni: '40111333' })
+      .expect(400);
+    await admin
+      .post('/api/alumnos')
+      .send({ username: 'tomas.rios2', provisionalPassword: 'Provisoria-1!', nombre: 'Tomás', apellido: 'Ríos', dni: '40111222', email: 'tomas2@escuelatip.test' })
       .expect(409);
 
     const listed = await admin.get('/api/alumnos?estado=INACTIVO&search=40111222').expect(200);
@@ -109,5 +115,25 @@ describe('profesores y alumnos (e2e)', () => {
     const alumno = await t.sessionFor('alumno');
     await alumno.get(`/api/alumnos/${id}`).expect(403);
     await alumno.get('/api/alumnos').expect(403);
+  });
+
+  it('la búsqueda avanzada de alumnos y profesores combina filtros por propiedad', async () => {
+    const admin = await t.sessionFor('admin');
+    const supervisor = await t.sessionFor('supervisor');
+    const dniDe = async (url: string) => ((await admin.get(url).expect(200)).body as { dni: string }[]).map((alumno) => alumno.dni);
+
+    expect(await dniDe('/api/alumnos?nombre=Tom&apellido=R%C3%ADos&email=tomas%40escuelatip&perfilCompleto=false')).toEqual(['40111222']);
+    expect(await dniDe('/api/alumnos?dni=4011&usuario=tomas.rios&estado=INACTIVO')).toEqual(['40111222']);
+    expect(await dniDe('/api/alumnos?dni=40111222&perfilCompleto=true')).toEqual([]);
+    expect(await dniDe('/api/alumnos?dni=40111222&altaDesde=2000-01-01&altaHasta=2100-01-01')).toEqual(['40111222']);
+    expect(await dniDe('/api/alumnos?dni=40111222&altaHasta=2000-01-01')).toEqual([]);
+    expect(await dniDe('/api/alumnos?dni=40111222&propuestaId=999999')).toEqual([]);
+    await admin.get('/api/alumnos?altaDesde=ayer').expect(400);
+
+    const profesores = async (url: string) => ((await supervisor.get(url).expect(200)).body as { username: string }[]).map((profesor) => profesor.username);
+    expect(await profesores('/api/profesores?especialidad=GDS&nombre=Lau&activo=false')).toEqual(['laura.gomez']);
+    expect(await profesores('/api/profesores?especialidad=GDS&activo=true')).toEqual([]);
+    expect(await profesores('/api/profesores?usuario=laura&dni=27123456&email=laura@')).toEqual(['laura.gomez']);
+    expect(await profesores('/api/profesores?edicionId=999999')).toEqual([]);
   });
 });

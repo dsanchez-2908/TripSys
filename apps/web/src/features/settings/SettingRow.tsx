@@ -7,9 +7,10 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useId, useState } from 'react';
+import type { ApiError } from '../../api/http';
 import type { Setting } from '../../api/settings';
 import { notify } from '../../components/AppSnackbar';
-import { isTruthy, settingValueOf } from './settings.rules';
+import { isTruthy, settingMetaOf, settingValueOf, validateSettingKey } from './settings.rules';
 import { normalizeSettingValue, validateSettingValue } from './settings.schema';
 import { useUpdateSetting } from './settings.queries';
 
@@ -18,25 +19,31 @@ export function SettingRow({ setting }: { setting: Setting }) {
   const id = useId();
   const update = useUpdateSetting();
   const saved = settingValueOf(setting);
+  const meta = settingMetaOf(setting);
   const [draft, setDraft] = useState(saved);
   const [touched, setTouched] = useState(false);
+  const [apiError, setApiError] = useState<ApiError | Error | null>(null);
 
-  const error = touched ? validateSettingValue(setting.type, draft) : null;
+  const localError =
+    touched ? (validateSettingValue(setting.type, draft) ?? validateSettingKey(setting.key, draft)) : null;
+  const error = localError ?? apiError?.message ?? null;
   const dirty = draft !== saved;
+  const label = meta?.label ?? setting.key;
 
   const save = () => {
     setTouched(true);
-    if (validateSettingValue(setting.type, draft)) return;
+    if (validateSettingValue(setting.type, draft) ?? validateSettingKey(setting.key, draft)) return;
     const value = normalizeSettingValue(setting.type, draft);
+    setApiError(null);
     update.mutate(
       { key: setting.key, value },
       {
         onSuccess: (updated) => {
           setDraft(settingValueOf(updated));
           setTouched(false);
-          notify.success(`Se guardó «${setting.key}».`);
+          notify.success(`Se guardó «${label}».`);
         },
-        onError: (apiError) => notify.error(apiError.message),
+        onError: (failure) => setApiError(failure),
       },
     );
   };
@@ -51,11 +58,14 @@ export function SettingRow({ setting }: { setting: Setting }) {
         {setting.type === 'BOOLEANO' ? (
           <FormControlLabel
             sx={{ ml: 0, alignItems: 'center' }}
-            label={<Typography sx={{ fontSize: 13, fontWeight: 500 }}>{setting.key}</Typography>}
+            label={<Typography sx={{ fontSize: 13, fontWeight: 500 }}>{label}</Typography>}
             control={
               <Switch
                 checked={isTruthy(draft)}
-                onChange={(event) => setDraft(event.target.checked ? 'true' : 'false')}
+                onChange={(event) => {
+                  setDraft(event.target.checked ? 'true' : 'false');
+                  setApiError(null);
+                }}
                 slotProps={{ input: { id } }}
               />
             }
@@ -63,13 +73,16 @@ export function SettingRow({ setting }: { setting: Setting }) {
         ) : (
           <>
             <Typography component="label" htmlFor={id} sx={{ display: 'block', mb: 0.5, fontSize: 13, fontWeight: 500 }}>
-              {setting.key}
+              {label}
             </Typography>
             <TextField
               id={id}
               fullWidth
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                setApiError(null);
+              }}
               onBlur={() => setTouched(true)}
               error={Boolean(error)}
               slotProps={{ htmlInput: { inputMode: setting.type === 'NUMERO' ? 'decimal' : 'text' } }}
@@ -77,9 +90,14 @@ export function SettingRow({ setting }: { setting: Setting }) {
             />
           </>
         )}
-        {(error ?? setting.description) && (
+        {(error ?? meta?.help ?? setting.description) && (
           <FormHelperText error={Boolean(error)} sx={{ mt: 0.5 }}>
-            {error ?? setting.description}
+            {error ?? meta?.help ?? setting.description}
+          </FormHelperText>
+        )}
+        {meta && (
+          <FormHelperText sx={{ mt: 0 }}>
+            Parámetro: {setting.key}
           </FormHelperText>
         )}
       </Box>

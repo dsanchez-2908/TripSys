@@ -38,7 +38,8 @@ import {
   TIPOS_COMPROBANTE,
   TIPOS_DOCUMENTO,
 } from './pagos.schema';
-import { hasManualMedios, informableMedios } from './portal-alumno.rules';
+import { hasManualMedios, esTransferencia, informableMedios } from './portal-alumno.rules';
+import { DatosTransferenciaBox } from './DatosTransferencia';
 
 type InformarPagoProps = {
   /** Cuotas que se pueden informar (sin pago en validación). */
@@ -48,7 +49,8 @@ type InformarPagoProps = {
 };
 
 function cuotaLabel(cuota: CuotaPendiente): string {
-  return `${cuota.propuesta} · ${cuota.edicion} — ${cuota.concepto} (vence ${formatDate(cuota.vencimiento)}) ${formatMoney(cuota.importe)}`;
+  const beca = cuota.importeOriginal !== null ? ' · con beca' : '';
+  return `${cuota.propuesta} · ${cuota.edicion} — ${cuota.concepto} (vence ${formatDate(cuota.vencimiento)}) ${formatMoney(cuota.importe)}${beca}`;
 }
 
 function InformarPagoForm({ cuotas, cuotaId, onDone }: InformarPagoProps & { onDone: () => void }) {
@@ -205,6 +207,13 @@ function InformarPagoForm({ cuotas, cuotaId, onDone }: InformarPagoProps & { onD
               />
             )}
           </form.Field>
+          <form.Subscribe selector={(state) => state.values.medioPagoId}>
+            {(medioId) =>
+              esTransferencia(informables.find((item) => item.id === Number(medioId))) && (
+                <DatosTransferenciaBox />
+              )
+            }
+          </form.Subscribe>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <form.Field name="importe">
               {(field) => (

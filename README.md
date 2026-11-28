@@ -56,7 +56,7 @@ pnpm --filter @tipsys/api test:e2e     # e2e contra la base `<DB_NAME>_test` (se
 pnpm typecheck
 ```
 
-Los e2e cubren las reglas críticas: cupo y lista de espera en orden (con concurrencia), estado Activo/Inactivo derivado, confirmación solo con pago aprobado, tolerancia de pago, política de clave y cambio obligatorio, acceso del profesor solo a lo suyo, varios docentes por edición, y los circuitos A y B de punta a punta.
+Los e2e cubren las reglas críticas: cupo y lista de espera en orden (con concurrencia), estado Activo/Inactivo derivado, confirmación solo con pago aprobado, tolerancia de pago, política de clave y cambio obligatorio, acceso del profesor solo a lo suyo, varios docentes por edición, y los circuitos A y B de punta a punta. Se suman las reglas post-demo: plazo de la clave provisoria y bloqueo, recuperación de acceso, becas (solicitud, evaluación, reserva y recálculo de cuotas), factura como archivo, cupos ocultos, clases virtuales, asistencia de una sola carga con corrección por Administración/Supervisión, mails de la lista de espera y búsquedas avanzadas.
 
 ## Roles
 

@@ -57,8 +57,38 @@ export class KnexAlumnosRepository extends AlumnosRepository {
   }
 
   async list(filter: AlumnoFilter): Promise<Alumno[]> {
+    const db = this.connection.current();
     const query = this.baseQuery().orderBy('a.dsApellido').orderBy('a.dsNombre');
     if (filter.estado) query.where('e.dsEstado', filter.estado);
+    const contains: Array<[string, string | undefined]> = [
+      ['a.dsNombre', filter.nombre],
+      ['a.dsApellido', filter.apellido],
+      ['a.dsDni', filter.dni],
+      ['a.dsEmail', filter.email],
+      ['u.dsUsuario', filter.usuario],
+      ['a.dsTelefono', filter.telefono],
+      ['a.dsLocalidad', filter.localidad],
+      ['a.dsProvincia', filter.provincia],
+      ['a.dsPais', filter.pais],
+      ['a.dsNacionalidad', filter.nacionalidad],
+    ];
+    for (const [column, value] of contains) if (value) query.where(column, 'like', `%${value}%`);
+    if (filter.genero) query.where('a.dsGenero', filter.genero);
+    if (filter.perfilCompleto !== undefined) query.where('a.snPerfilCompleto', filter.perfilCompleto ? 1 : 0);
+    if (filter.altaDesde) query.whereRaw('DATE(a.feAlta) >= ?', [filter.altaDesde]);
+    if (filter.altaHasta) query.whereRaw('DATE(a.feAlta) <= ?', [filter.altaHasta]);
+    if (filter.propuestaId || filter.edicionId) {
+      query.whereExists((builder) => {
+        builder
+          .select(db.raw('1'))
+          .from('TD_INSCRIPCIONES as i')
+          .join('TD_EDICIONES as ed', 'ed.cdEdicion', 'i.cdEdicion')
+          .whereRaw('i.cdAlumno = a.cdAlumno')
+          .whereIn('i.dsEstado', ['PENDIENTE_PAGO', 'CONFIRMADA', 'LISTA_ESPERA', 'FINALIZADA', 'INCOMPLETA']);
+        if (filter.propuestaId) builder.where('ed.cdPropuesta', filter.propuestaId);
+        if (filter.edicionId) builder.where('ed.cdEdicion', filter.edicionId);
+      });
+    }
     if (filter.search) {
       const term = `%${filter.search}%`;
       query.where((builder) =>

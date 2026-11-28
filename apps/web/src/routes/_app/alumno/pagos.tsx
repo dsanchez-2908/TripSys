@@ -2,7 +2,9 @@ import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import {
   condicionesFiscalesQueryOptions,
+  datosTransferenciaQueryOptions,
   mediosPagoQueryOptions,
+  misInscripcionesQueryOptions,
   misPagosQueryOptions,
 } from '../../../features/portal-alumno/alumno.queries';
 import { MisPagosPage } from '../../../features/portal-alumno/MisPagosPage';
@@ -17,8 +19,10 @@ export const Route = createFileRoute('/_app/alumno/pagos')({
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(misPagosQueryOptions),
+      context.queryClient.ensureQueryData(misInscripcionesQueryOptions),
       context.queryClient.prefetchQuery(mediosPagoQueryOptions),
       context.queryClient.prefetchQuery(condicionesFiscalesQueryOptions),
+      context.queryClient.prefetchQuery(datosTransferenciaQueryOptions),
     ]),
   component: PagosRoute,
 });

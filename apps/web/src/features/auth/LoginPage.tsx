@@ -1,4 +1,5 @@
 import Alert from '@mui/material/Alert';
+import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -108,6 +109,7 @@ export function LoginPage() {
   });
 
   const error = login.error;
+  const expiredProvisional = error instanceof ApiError && error.code === 'CLAVE_PROVISORIA_VENCIDA';
   const errorMessage =
     error instanceof ApiError && error.status === 429
       ? 'El usuario está bloqueado temporalmente por intentos fallidos. Probá de nuevo en unos minutos.'
@@ -137,7 +139,20 @@ export function LoginPage() {
                   Ingresá tu usuario y contraseña para acceder al sistema.
                 </Typography>
               </Box>
-              {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
+              {errorMessage && (
+                <Alert severity={expiredProvisional ? 'warning' : 'error'}>
+                  {expiredProvisional && <AlertTitle>Tu clave provisoria venció</AlertTitle>}
+                  {errorMessage}
+                  {expiredProvisional && (
+                    <>
+                      {' '}
+                      <LinkText to="/olvide" search={{ vista: 'ayuda' }} sx={{ fontWeight: 500 }}>
+                        Pedir ayuda a Administración
+                      </LinkText>
+                    </>
+                  )}
+                </Alert>
+              )}
               <form.Field name="username">
                 {(field) => (
                   <FormTextField
@@ -159,6 +174,11 @@ export function LoginPage() {
                   />
                 )}
               </form.Field>
+              <Typography sx={{ textAlign: 'right', fontSize: 13 }}>
+                <LinkText to="/olvide" sx={{ fontWeight: 500 }}>
+                  ¿Olvidaste tu usuario o tu clave?
+                </LinkText>
+              </Typography>
               <form.Subscribe selector={(state) => state.isSubmitting}>
                 {(isSubmitting) => (
                   <Button

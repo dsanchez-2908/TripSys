@@ -33,6 +33,7 @@ function Body({ edicion, propuestaId, open, onClose }: Props & { open: boolean; 
       inscripcionDesde: edicion?.inscripcionDesde ?? '',
       inscripcionHasta: edicion?.inscripcionHasta ?? '',
       requisitos: edicion?.requisitos ?? '',
+      requisitosBeca: edicion?.requisitosBeca ?? '',
     },
     validators: { onChange: edicionSchema },
     onSubmit: ({ value }) => {
@@ -47,6 +48,7 @@ function Body({ edicion, propuestaId, open, onClose }: Props & { open: boolean; 
         inscripcionDesde: parsed.inscripcionDesde,
         inscripcionHasta: parsed.inscripcionHasta,
         requisitos: emptyToNull(parsed.requisitos),
+        requisitosBeca: emptyToNull(parsed.requisitosBeca),
       };
       const done = {
         onSuccess: () => {
@@ -128,6 +130,17 @@ function Body({ edicion, propuestaId, open, onClose }: Props & { open: boolean; 
       </form.Field>
       <form.Field name="requisitos">
         {(field) => <FormTextField field={field} label="Requisitos" multiline rows={2} />}
+      </form.Field>
+      <form.Field name="requisitosBeca">
+        {(field) => (
+          <FormTextField
+            field={field}
+            label="Requisitos de beca"
+            multiline
+            rows={3}
+            helperText="Si lo completás, los alumnos ven el botón “Solicitar beca” con estos requisitos. Dejalo vacío si no ofrece becas. El de la edición reemplaza al de la propuesta."
+          />
+        )}
       </form.Field>
     </FormModal>
   );

@@ -1,14 +1,18 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AlumnosRepository } from '../alumnos/alumnos.repository.js';
 import { CatalogosService } from '../catalogos/catalogos.service.js';
 import { Clock, todayInArgentina } from '../common/clock.js';
+import type { Env } from '../config/env.schema.js';
 import { Transactions } from '../database/transactions.js';
 import { EdicionHooks } from '../ediciones/edicion-hooks.js';
 import { acceptsEnrollment } from '../ediciones/edicion.domain.js';
 import type { Edicion } from '../ediciones/ediciones.repository.js';
 import { EdicionesService } from '../ediciones/ediciones.service.js';
 import { History } from '../history/history.js';
-import { buildPaymentPlan } from '../propuestas/arancel.domain.js';
+import { EmailService } from '../notifications/email.js';
+import { buildVacanteEmail } from './inscripcion-emails.js';
+import { applyBecaDecision, type BecaDecision, buildPaymentPlan, isCoveredBy } from '../propuestas/arancel.domain.js';
 import { PropuestasService } from '../propuestas/propuestas.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -27,6 +31,7 @@ import {
   type InscripcionComponente,
   type InscripcionFilter,
   InscripcionesRepository,
+  type NewCuota,
   SeatError,
 } from './inscripciones.repository.js';
 
@@ -41,6 +46,25 @@ export type Trayectoria = {
 };
 
 const SWEEP_INTERVAL_MS = 10 * 60_000;
+
+export type ListaEsperaPropuesta = {
+  propuestaId: number;
+  propuesta: string;
+  totalEnEspera: number;
+  ediciones: { edicionId: number; edicion: string; estado: string; inicio: string; cupoMaximo: number; ocupados: number; enEspera: number }[];
+};
+
+export type ListaEsperaContacto = {
+  alumnoId: number;
+  alumno: string;
+  email: string | null;
+  telefono: string | null;
+  propuestaId: number;
+  propuesta: string;
+  edicionId: number;
+  edicion: string;
+  orden: number | null;
+};
 
 @Injectable()
 export class InscripcionesService implements OnModuleInit, OnApplicationShutdown {
@@ -57,6 +81,8 @@ export class InscripcionesService implements OnModuleInit, OnApplicationShutdown
     private readonly transactions: Transactions,
     private readonly clock: Clock,
     private readonly hooks: EdicionHooks,
+    private readonly email: EmailService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   onModuleInit(): void {
@@ -159,6 +185,7 @@ export class InscripcionesService implements OnModuleInit, OnApplicationShutdown
     const releasedOfertas = await this.transactions.run(async () => {
       await this.repository.markCancelled(id, motivo, this.clock.now());
       await this.repository.annulPendingCuotas(id);
+      await this.repository.cancelPendingScholarship(id);
       const released = await this.cancelComponentSelections(id);
       await this.history.record({ entity: 'INSCRIPCION', entityId: id, action: 'CANCELADA', detail: { motivo }, userId: actorUserId });
       return released;
@@ -200,6 +227,37 @@ export class InscripcionesService implements OnModuleInit, OnApplicationShutdown
       await this.history.record({ entity: 'INSCRIPCION', entityId: inscripcionId, action: 'CONFIRMADA', detail: { motivo: 'Pago aprobado' }, userId: actorUserId });
     }
     await this.refreshAccess(inscripcionId);
+  }
+
+  /**
+   * Vuelca a las cuotas pendientes el descuento de una beca aprobada. Si la inscripción sigue en lista de
+   * espera no hay cuotas todavía: el descuento se aplica al armar el plan cuando obtenga lugar.
+   * Si el descuento deja sin nada que pagar antes de la primera partida, la inscripción se confirma.
+   */
+  async applyBeca(inscripcionId: number, decision: BecaDecision, actorUserId: number | null): Promise<void> {
+    const inscripcion = await this.get(inscripcionId);
+    if (inscripcion.estado === 'LISTA_ESPERA') return;
+    if (!['PENDIENTE_PAGO', 'CONFIRMADA'].includes(inscripcion.estado)) {
+      throw new ConflictException(`La inscripción está ${inscripcion.estado}: no se puede aplicar la beca`);
+    }
+    const covered = (await this.repository.listCuotas(inscripcionId)).filter((cuota) => cuota.estado === 'PENDIENTE' && isCoveredBy(decision.aplicaA, cuota.numero));
+    if (covered.length === 0) throw new BadRequestException('La beca no alcanza a ninguna cuota pendiente de pago');
+    for (const [index, discounted] of applyBecaDecision(covered, decision).entries()) {
+      if (discounted.importe !== covered[index]!.importe) await this.repository.discountCuota(discounted.id, discounted.importe);
+    }
+    await this.history.record({ entity: 'INSCRIPCION', entityId: inscripcionId, action: 'BECA_APLICADA', detail: { ...decision }, userId: actorUserId });
+
+    if (inscripcion.estado === 'PENDIENTE_PAGO' && shouldConfirm(await this.repository.listCuotas(inscripcionId))) {
+      await this.repository.markConfirmed(inscripcionId, this.clock.now());
+      await this.history.record({ entity: 'INSCRIPCION', entityId: inscripcionId, action: 'CONFIRMADA', detail: { motivo: 'Beca aprobada: sin importe a pagar' }, userId: actorUserId });
+    }
+    await this.refreshAccess(inscripcionId);
+  }
+
+  /** Al resolverse una beca la reserva vuelve a correr desde cero, así el alumno tiene tiempo de informar el pago. */
+  async restartReservation(inscripcionId: number): Promise<void> {
+    const days = await this.settings.number('cupo.reservaDias', 3);
+    await this.repository.restartReservation(inscripcionId, reservationExpiry(this.clock.now(), days));
   }
 
   /** Recalcula si la cursada está habilitada según estado y tolerancia de las cuotas. */
@@ -246,7 +304,59 @@ export class InscripcionesService implements OnModuleInit, OnApplicationShutdown
         return next;
       });
       if (!promoted) return;
+      await this.notifyVacancy(promoted.id, promoted.alumnoId);
     }
+  }
+
+  /** Le avisa por mail al alumno que obtuvo la vacante (no rompe el flujo si no tiene email o el envío falla). */
+  private async notifyVacancy(inscripcionId: number, alumnoId: number): Promise<void> {
+    const alumno = await this.alumnos.findById(alumnoId);
+    if (!alumno?.email) return;
+    const inscripcion = await this.get(inscripcionId);
+    const link = `${this.config.get('APP_PUBLIC_URL', { infer: true }).replace(/\/$/, '')}/alumno/pagos`;
+    await this.email.send(buildVacanteEmail(inscripcion, link, alumno.email));
+  }
+
+  /** Ediciones con gente en lista de espera, agrupadas por propuesta: sirve para decidir abrir una nueva edición. */
+  async listaEsperaResumen(): Promise<ListaEsperaPropuesta[]> {
+    const groups = new Map<number, ListaEsperaPropuesta>();
+    for (const edicion of await this.ediciones.list({})) {
+      if (edicion.enEspera === 0) continue;
+      const group = groups.get(edicion.propuestaId) ?? { propuestaId: edicion.propuestaId, propuesta: edicion.propuesta, totalEnEspera: 0, ediciones: [] };
+      group.totalEnEspera += edicion.enEspera;
+      group.ediciones.push({
+        edicionId: edicion.id,
+        edicion: edicion.nombre,
+        estado: edicion.estado,
+        inicio: edicion.inicio,
+        cupoMaximo: edicion.cupoMaximo,
+        ocupados: edicion.ocupados,
+        enEspera: edicion.enEspera,
+      });
+      groups.set(edicion.propuestaId, group);
+    }
+    return [...groups.values()].sort((a, b) => b.totalEnEspera - a.totalEnEspera || a.propuesta.localeCompare(b.propuesta));
+  }
+
+  /** Contactos de quienes esperan lugar (por propuesta o edición), para avisarles de una nueva edición. */
+  async listaEsperaContactos(filter: { propuestaId?: number; edicionId?: number }): Promise<ListaEsperaContacto[]> {
+    const waiting = await this.repository.list({ ...filter, estados: ['LISTA_ESPERA'] });
+    const contacts: ListaEsperaContacto[] = [];
+    for (const inscripcion of waiting) {
+      const alumno = await this.alumnos.findById(inscripcion.alumnoId);
+      contacts.push({
+        alumnoId: inscripcion.alumnoId,
+        alumno: inscripcion.alumno,
+        email: alumno?.email ?? null,
+        telefono: alumno?.telefono ?? null,
+        propuestaId: inscripcion.propuestaId,
+        propuesta: inscripcion.propuesta,
+        edicionId: inscripcion.edicionId,
+        edicion: inscripcion.edicion,
+        orden: inscripcion.ordenEspera,
+      });
+    }
+    return contacts.sort((a, b) => a.edicionId - b.edicionId || (a.orden ?? 0) - (b.orden ?? 0));
   }
 
   async fillComponentSeats(ofertaId: number): Promise<void> {
@@ -338,6 +448,7 @@ export class InscripcionesService implements OnModuleInit, OnApplicationShutdown
       await this.transactions.run(async () => {
         await this.repository.markCancelled(inscripcion.id, 'Edición cancelada', this.clock.now());
         await this.repository.annulPendingCuotas(inscripcion.id);
+        await this.repository.cancelPendingScholarship(inscripcion.id);
         await this.cancelComponentSelections(inscripcion.id);
         await this.history.record({ entity: 'INSCRIPCION', entityId: inscripcion.id, action: 'CANCELADA', detail: { motivo: 'Edición cancelada' }, userId: null });
       });
@@ -346,7 +457,7 @@ export class InscripcionesService implements OnModuleInit, OnApplicationShutdown
 
   /** Tras promover desde la lista de espera: arma el plan de pagos o confirma si no hay nada que pagar. */
   private async finishPromotion(edicion: Edicion, inscripcionId: number, becaId: number | null): Promise<void> {
-    const plan = await this.planFor(edicion, becaId);
+    const plan = await this.planFor(edicion, becaId, await this.repository.approvedScholarship(inscripcionId));
     await this.repository.insertCuotas(inscripcionId, plan);
     if (plan.length === 0) await this.repository.markConfirmed(inscripcionId, this.clock.now());
     await this.history.record({
@@ -359,15 +470,21 @@ export class InscripcionesService implements OnModuleInit, OnApplicationShutdown
     if (plan.length === 0) await this.repository.setCursadaHabilitada(inscripcionId, true);
   }
 
-  private async planFor(edicion: Edicion, becaId: number | null) {
+  private async planFor(edicion: Edicion, becaId: number | null, decision: BecaDecision | null = null): Promise<NewCuota[]> {
     const arancel = await this.propuestas.effectiveArancel(edicion.propuestaId, edicion.id);
     const beca = becaId === null ? null : await this.catalogos.get('becas', becaId);
-    return buildPaymentPlan(
+    const plan = buildPaymentPlan(
       arancel,
       beca ? { porcentaje: beca.porcentaje as number | null, monto: beca.monto as number | null } : null,
       todayInArgentina(this.clock),
       edicion.inicio,
     );
+    if (!decision) return plan;
+    // Beca evaluada: se guarda el importe sin descuento y se omiten las partidas que quedan en 0.
+    const discounted = applyBecaDecision(plan, decision);
+    return discounted
+      .map((item, index) => (item.importe === plan[index]!.importe ? item : { ...item, importeOriginal: plan[index]!.importe }))
+      .filter((item) => item.importe > 0);
   }
 
   private async assertBecaActiva(becaId: number): Promise<void> {

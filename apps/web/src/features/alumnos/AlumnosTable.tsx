@@ -20,7 +20,15 @@ import { canEditAlumnos } from './alumnos.rules';
 export const alumnoFullName = (alumno: Pick<Alumno, 'nombre' | 'apellido'>) =>
   `${alumno.apellido}, ${alumno.nombre}`;
 
-export function AlumnosTable({ alumnos, role }: { alumnos: Alumno[]; role: Role }) {
+export function AlumnosTable({
+  alumnos,
+  role,
+  loading,
+}: {
+  alumnos: Alumno[];
+  role: Role;
+  loading?: boolean;
+}) {
   const navigate = useNavigate();
   const [estado, setEstado] = useState('');
   const rows = useMemo(
@@ -98,6 +106,7 @@ export function AlumnosTable({ alumnos, role }: { alumnos: Alumno[]; role: Role 
       rows={rows}
       columns={columns}
       rowActions={rowActions}
+      loading={loading}
       onRowClick={({ row }) => open(row.id)}
       sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' } }}
       searchPlaceholder="Buscar por nombre, DNI o usuario…"

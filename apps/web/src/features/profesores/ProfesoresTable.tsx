@@ -19,7 +19,15 @@ import { canManageProfesores } from './profesores.rules';
 
 const fullName = (profesor: Profesor) => `${profesor.apellido}, ${profesor.nombre}`;
 
-export function ProfesoresTable({ profesores, role }: { profesores: Profesor[]; role: Role }) {
+export function ProfesoresTable({
+  profesores,
+  role,
+  loading,
+}: {
+  profesores: Profesor[];
+  role: Role;
+  loading?: boolean;
+}) {
   const update = useUpdateProfesor();
   const [activeFilter, setActiveFilter] = useState('');
   const canManage = canManageProfesores(role);
@@ -119,6 +127,7 @@ export function ProfesoresTable({ profesores, role }: { profesores: Profesor[]; 
       rows={rows}
       columns={columns}
       rowActions={rowActions}
+      loading={loading}
       searchPlaceholder="Buscar profesores…"
       emptyMessage="No hay profesores para mostrar."
       toolbarExtra={

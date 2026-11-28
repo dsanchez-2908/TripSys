@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert';
 import Paper from '@mui/material/Paper';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
@@ -32,11 +33,19 @@ export function SettingsPanel({ settings }: { settings: Setting[] }) {
         <Tab value={CATALOGS_TAB} label="Catálogos" />
       </Tabs>
       {current ? (
-        <Paper sx={{ px: { xs: 2, sm: 3 } }}>
-          {current.settings.map((setting) => (
-            <SettingRow key={setting.key} setting={setting} />
-          ))}
-        </Paper>
+        <>
+          {current.group === 'PAGOS' && (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              Alias, CBU, titular y banco son los datos de la cuenta a la que los alumnos
+              transfieren: los ven al informar un pago por transferencia.
+            </Alert>
+          )}
+          <Paper sx={{ px: { xs: 2, sm: 3 } }}>
+            {current.settings.map((setting) => (
+              <SettingRow key={setting.key} setting={setting} />
+            ))}
+          </Paper>
+        </>
       ) : (
         <Suspense fallback={<LoadingScreen variant="inline" />}>
           <CatalogosPanel />

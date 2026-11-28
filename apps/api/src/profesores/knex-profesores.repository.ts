@@ -30,8 +30,32 @@ export class KnexProfesoresRepository extends ProfesoresRepository {
   }
 
   async list(filter: ProfesorFilter): Promise<Profesor[]> {
+    const db = this.connection.current();
     const query = this.baseQuery().orderBy('p.dsApellido').orderBy('p.dsNombre');
     if (filter.activo !== undefined) query.where('p.snActivo', filter.activo ? 1 : 0);
+    const contains: Array<[string, string | undefined]> = [
+      ['p.dsNombre', filter.nombre],
+      ['p.dsApellido', filter.apellido],
+      ['p.dsDni', filter.dni],
+      ['p.dsEmail', filter.email],
+      ['p.dsTelefono', filter.telefono],
+      ['u.dsUsuario', filter.usuario],
+      ['p.dsEspecialidad', filter.especialidad],
+    ];
+    for (const [column, value] of contains) if (value) query.where(column, 'like', `%${value}%`);
+    if (filter.altaDesde) query.whereRaw('DATE(p.feAlta) >= ?', [filter.altaDesde]);
+    if (filter.altaHasta) query.whereRaw('DATE(p.feAlta) <= ?', [filter.altaHasta]);
+    if (filter.propuestaId || filter.edicionId) {
+      query.whereExists((builder) => {
+        builder
+          .select(db.raw('1'))
+          .from('TD_CLASES as cl')
+          .join('TD_EDICIONES as ed', 'ed.cdEdicion', 'cl.cdEdicion')
+          .whereRaw('cl.cdProfesor = p.cdProfesor');
+        if (filter.propuestaId) builder.where('ed.cdPropuesta', filter.propuestaId);
+        if (filter.edicionId) builder.where('ed.cdEdicion', filter.edicionId);
+      });
+    }
     if (filter.search) {
       const term = `%${filter.search}%`;
       query.where((builder) =>

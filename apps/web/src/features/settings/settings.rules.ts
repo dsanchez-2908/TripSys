@@ -37,3 +37,40 @@ export const settingValueOf = (setting: Setting): string => setting.value ?? '';
 
 /** Los booleanos se guardan como 'true' / 'false'. */
 export const isTruthy = (value: string): boolean => value === 'true';
+
+type SettingMeta = { label: string; help: string };
+
+/** Etiqueta y ayuda de los parámetros que se editan seguido; el resto muestra su clave y descripción. */
+const SETTING_META: Record<string, SettingMeta> = {
+  'pago.alias': {
+    label: 'Alias',
+    help: 'Alias bancario de la cuenta. Los alumnos lo ven al informar un pago por transferencia.',
+  },
+  'pago.cbu': {
+    label: 'CBU',
+    help: '22 dígitos, sin espacios ni guiones (o vacío). Los alumnos lo ven al informar un pago por transferencia.',
+  },
+  'pago.titular': {
+    label: 'Titular de la cuenta',
+    help: 'Opcional. Los alumnos lo ven al informar un pago por transferencia.',
+  },
+  'pago.banco': {
+    label: 'Banco',
+    help: 'Opcional. Los alumnos lo ven al informar un pago por transferencia.',
+  },
+  'clave.horasPlazoProvisoria': {
+    label: 'Plazo de la clave provisoria (horas)',
+    help: 'Horas que tiene un usuario nuevo, o con la clave restablecida, para ingresar y elegir su clave definitiva. Vencido el plazo se bloquea (0 = sin plazo).',
+  },
+};
+
+export const settingMetaOf = (setting: Setting): SettingMeta | null => SETTING_META[setting.key] ?? null;
+
+/** Controles previos al envío para los parámetros con formato fijo; el API vuelve a validar. */
+export function validateSettingKey(key: string, value: string): string | null {
+  if (key === 'pago.cbu' && value.trim() !== '' && !/^\d{22}$/.test(value.trim())) {
+    return 'El CBU debe tener 22 dígitos, sin espacios ni guiones';
+  }
+  return null;
+}
+

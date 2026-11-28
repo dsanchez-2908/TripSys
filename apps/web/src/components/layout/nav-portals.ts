@@ -2,6 +2,7 @@ import {
   BookOpenCheck,
   CalendarCheck,
   CalendarClock,
+  CalendarDays,
   GraduationCap,
   Presentation,
   UserRound,
@@ -17,6 +18,7 @@ export const PORTALS_NAV: NavItem[] = [
   { to: '/alumno/legajo', label: 'Mi legajo', icon: UserRound, roles: ['ALUMNO'] },
   { to: '/alumno/propuestas', label: 'Propuestas', icon: GraduationCap, roles: ['ALUMNO'] },
   { to: '/alumno/mis-propuestas', label: 'Mis propuestas', icon: BookOpenCheck, roles: ['ALUMNO'] },
+  { to: '/alumno/mis-clases', label: 'Mis clases', icon: CalendarDays, roles: ['ALUMNO'] },
   { to: '/alumno/pagos', label: 'Mis pagos', icon: Wallet, roles: ['ALUMNO'] },
   { to: '/alumno/asistencias', label: 'Mis asistencias', icon: CalendarCheck, roles: ['ALUMNO'] },
 ];

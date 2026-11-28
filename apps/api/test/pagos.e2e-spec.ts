@@ -150,10 +150,59 @@ describe('pagos, facturación y tolerancia (e2e)', () => {
     const solicitud = pendientes.find((item) => item.pagoId === pago.id)!;
     expect(solicitud.numeroDocumento).toBe('20123456786');
 
-    const gestionada = (await contaduria.post(`/api/facturas/${solicitud.id}/gestionar`).send({ observacion: 'Emitida manualmente' }).expect(200)).body;
-    expect(gestionada).toMatchObject({ estado: 'GESTIONADA', observacion: 'Emitida manualmente' });
-    await contaduria.post(`/api/facturas/${solicitud.id}/gestionar`).send({}).expect(409);
+    // Mientras el pago no esté aprobado no se factura; sin archivo tampoco.
+    await contaduria.post(`/api/facturas/${solicitud.id}/archivo`).attach('factura', Buffer.from('%PDF-1.4 factura'), 'factura.pdf').expect(409);
+    await contaduria.post(`/api/pagos/${pago.id}/aprobar`).expect(200);
+    await contaduria.post(`/api/facturas/${solicitud.id}/archivo`).field('observacion', 'x').expect(400);
+    await contaduria.post(`/api/facturas/${solicitud.id}/archivo`).attach('factura', Buffer.from('MZ'), 'factura.exe').expect(400);
+    await session.get(`/api/mis-pagos/${pago.id}/factura`).expect(404);
+
+    t.emails.clear();
+    const gestionada = (
+      await contaduria.post(`/api/facturas/${solicitud.id}/archivo`).field('observacion', 'Emitida en AFIP').attach('factura', Buffer.from('%PDF-1.4 factura'), 'FA-0001-123.pdf').expect(200)
+    ).body;
+    expect(gestionada).toMatchObject({ estado: 'GESTIONADA', observacion: 'Emitida en AFIP', archivoNombre: 'FA-0001-123.pdf', archivoDisponible: true });
+    expect(t.emails.last().subject).toContain('factura');
+    expect(t.emails.last().to).toHaveLength(1);
     expect(((await contaduria.get('/api/facturas?estado=PENDIENTE')).body as { id: number }[]).some((item) => item.id === solicitud.id)).toBe(false);
+
+    const descarga = await session.get(`/api/mis-pagos/${pago.id}/factura`).expect(200);
+    expect(descarga.headers['content-type']).toContain('application/pdf');
+    await contaduria.get(`/api/pagos/${pago.id}/factura`).expect(200);
+    const mios = (await session.get('/api/mi-legajo/pagos').expect(200)).body.pagos as { id: number; facturaDisponible: boolean }[];
+    expect(mios.find((item) => item.id === pago.id)?.facturaDisponible).toBe(true);
+
+    // Otro alumno no puede bajarla.
+    const other = await inscripto();
+    await other.session.get(`/api/mis-pagos/${pago.id}/factura`).expect(404);
+  });
+
+  it('el alumno ve el alias/CBU configurado y Configuración valida su formato', async () => {
+    const { session } = await inscripto();
+    expect((await session.get('/api/autogestion/datos-transferencia').expect(200)).body).toEqual({ alias: null, cbu: null, titular: null, banco: null });
+    await admin.put('/api/parametros/pago.cbu').send({ value: '123' }).expect(400);
+    await admin.put('/api/parametros/pago.alias').send({ value: 'mal alias!' }).expect(400);
+    await admin.put('/api/parametros/pago.cbu').send({ value: '0123456789012345678901' }).expect(200);
+    await admin.put('/api/parametros/pago.alias').send({ value: 'tip.travel.escuela' }).expect(200);
+    expect((await session.get('/api/autogestion/datos-transferencia').expect(200)).body).toMatchObject({ alias: 'tip.travel.escuela', cbu: '0123456789012345678901' });
+    await admin.put('/api/parametros/pago.cbu').send({ value: '' }).expect(200);
+    await admin.put('/api/parametros/pago.alias').send({ value: '' }).expect(200);
+  });
+
+  it('consulta avanzada de pagos: filtra por rango, estado, alumno y factura, y exporta CSV', async () => {
+    const { inscripcion, session } = await inscripto();
+    const pago = (await informar(session, { ...(await baseFields(inscripcion.id)), solicitaFactura: true, factura: JSON.stringify({ tipoComprobante: 'Factura B', razonSocial: 'Alma', tipoDocumento: 'CUIL', numeroDocumento: '20-12345678-6' }) }).expect(201)).body;
+
+    const filtrados = (await contaduria.get(`/api/pagos?estado=PENDIENTE&solicitaFactura=true&facturaEstado=PENDIENTE&desde=2000-01-01&hasta=2100-01-01&importeDesde=1&alumno=${encodeURIComponent(pago.dni)}`).expect(200)).body as { id: number }[];
+    expect(filtrados.map((item) => item.id)).toEqual([pago.id]);
+    expect((await contaduria.get(`/api/pagos?alumnoId=${pago.alumnoId}&facturaEstado=SIN_SOLICITUD`).expect(200)).body).toEqual([]);
+    expect((await contaduria.get(`/api/pagos?alumnoId=${pago.alumnoId}&manual=true`).expect(200)).body).toEqual([]);
+    expect((await contaduria.get(`/api/pagos?alumnoId=${pago.alumnoId}&importeDesde=999999999`).expect(200)).body).toEqual([]);
+
+    const csv = await contaduria.get(`/api/pagos/export?alumnoId=${pago.alumnoId}`).expect(200);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.text).toContain(pago.alumno);
+    await session.get('/api/pagos/export').expect(403);
   });
 
   it('tolerancia de pago en cuotas: pasados los días de gracia se deshabilita la cursada y se rehabilita al pagar', async () => {

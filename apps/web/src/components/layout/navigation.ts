@@ -24,7 +24,11 @@ export type NavItem = {
   exact?: boolean;
   /** Rótulo de grupo: se muestra cuando cambia respecto del ítem anterior. */
   section?: string;
+  /** Contador de pendientes junto al ítem (lo resuelve `NavBadge`). */
+  badge?: NavBadgeKind;
 };
+
+export type NavBadgeKind = 'solicitudes-acceso' | 'becas';
 
 export const NAV_ITEMS: NavItem[] = [...DASHBOARD_NAV, ...BACKOFFICE_NAV, ...PORTALS_NAV];
 

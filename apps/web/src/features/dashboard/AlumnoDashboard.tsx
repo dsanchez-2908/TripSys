@@ -7,9 +7,12 @@ import { EmptyState, Section } from '../../components/Section';
 import { LinkButton } from '../../components/LinkButton';
 import { StatCard } from '../../components/StatCard';
 import { StateChip } from '../../components/StateChip';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { formatHours, formatWeekdayDate } from '../../lib/schedule';
-import { CONDICION_BADGES, INSCRIPCION_BADGES } from '../portal-alumno/portal-alumno.rules';
+import { BecaChip } from '../portal-alumno/BecaEstado';
+import { ImporteConBeca } from '../portal-alumno/ImporteConBeca';
+import { cuotaBadge, INSCRIPCION_BADGES } from '../portal-alumno/portal-alumno.rules';
+import { UnirmeButton } from '../portal-alumno/UnirmeButton';
 import { useMe } from '../session/session.queries';
 import {
   DashLink,
@@ -72,7 +75,7 @@ export function AlumnoDashboard() {
           label="Próximas clases"
           value={data.proximasClases.length}
           icon={CalendarClock}
-          caption="De tus cursadas habilitadas"
+          caption={<DashLink to="/alumno/mis-clases">Ver mis clases</DashLink>}
         />
         <StatCard
           label="Faltas"
@@ -94,7 +97,12 @@ export function AlumnoDashboard() {
               key={inscripcion.id}
               title={inscripcion.propuesta}
               subtitle={`${inscripcion.edicion} · ${formatDate(inscripcion.edicionInicio)} al ${formatDate(inscripcion.edicionFin)}`}
-              end={<StateChip {...INSCRIPCION_BADGES[inscripcion.estado]} />}
+              end={
+                <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                  <BecaChip inscripcion={inscripcion} />
+                  <StateChip {...INSCRIPCION_BADGES[inscripcion.estado]} />
+                </Stack>
+              }
             />
           ))}
         </ListSection>
@@ -112,9 +120,13 @@ export function AlumnoDashboard() {
               subtitle={`Vence ${formatDate(cuota.vencimiento)}`}
               end={
                 <>
-                  <span>{formatMoney(cuota.importe)}</span>
+                  <ImporteConBeca
+                    importe={cuota.importe}
+                    importeOriginal={cuota.importeOriginal}
+                    align="end"
+                  />
                   <br />
-                  <StateChip {...CONDICION_BADGES[cuota.condicion]} />
+                  <StateChip {...cuotaBadge(cuota)} />
                 </>
               }
             />
@@ -122,7 +134,11 @@ export function AlumnoDashboard() {
         </ListSection>
       </TwoColumns>
 
-      <Section title="Próximas clases" flush>
+      <Section
+        title="Próximas clases"
+        action={<DashLink to="/alumno/mis-clases">Ver mis clases</DashLink>}
+        flush
+      >
         {data.proximasClases.length === 0 ? (
           <EmptyState>No hay clases próximas en tus cursadas habilitadas.</EmptyState>
         ) : (
@@ -131,7 +147,8 @@ export function AlumnoDashboard() {
               <ListRow
                 key={clase.id}
                 title={`${formatWeekdayDate(clase.fecha)} · ${formatHours(clase.horaInicio, clase.horaFin)}`}
-                subtitle={`${clase.propuesta} · Clase ${clase.numero}${clase.tema ? ` · ${clase.tema}` : ''} · ${clase.profesor}${clase.lugar ? ` · ${clase.lugar}` : ''}`}
+                subtitle={`${clase.propuesta} · Clase ${clase.numero}${clase.tema ? ` · ${clase.tema}` : ''} · ${clase.profesor}${clase.lugar ? ` · ${clase.lugar}` : ''}${clase.esVirtual ? ' · Virtual' : ''}`}
+                end={<UnirmeButton clase={clase} />}
               />
             ))}
           </Stack>

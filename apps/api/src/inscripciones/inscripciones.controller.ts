@@ -27,6 +27,11 @@ const listQuerySchema = z.object({
   search: z.string().trim().optional(),
 });
 
+const waitlistQuerySchema = z.object({
+  propuestaId: z.coerce.number().int().positive().optional(),
+  edicionId: z.coerce.number().int().positive().optional(),
+});
+
 @Controller('inscripciones')
 export class InscripcionesController {
   constructor(private readonly inscripciones: InscripcionesService) {}
@@ -48,6 +53,20 @@ export class InscripcionesController {
   @HttpCode(200)
   sweep(): ReturnType<InscripcionesService['sweep']> {
     return this.inscripciones.sweep();
+  }
+
+  @Roles('ADMINISTRADOR', 'SUPERVISOR')
+  @Get('lista-espera/resumen')
+  listaEsperaResumen(): ReturnType<InscripcionesService['listaEsperaResumen']> {
+    return this.inscripciones.listaEsperaResumen();
+  }
+
+  @Roles('ADMINISTRADOR', 'SUPERVISOR')
+  @Get('lista-espera/contactos')
+  listaEsperaContactos(
+    @Query(new ZodValidationPipe(waitlistQuerySchema)) query: z.infer<typeof waitlistQuerySchema>,
+  ): ReturnType<InscripcionesService['listaEsperaContactos']> {
+    return this.inscripciones.listaEsperaContactos(query);
   }
 
   @Roles('ADMINISTRADOR', 'SUPERVISOR', 'CONTADURIA')

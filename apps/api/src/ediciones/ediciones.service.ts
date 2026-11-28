@@ -18,6 +18,8 @@ import {
 
 export type ClaseCreateInput = Omit<ClaseInput, 'numero'> & { numero?: number };
 
+type VirtualData = Pick<ClaseInput, 'esVirtual' | 'linkProfesor' | 'linkAlumnos'>;
+
 const TERMINAL: readonly EdicionEstado[] = ['FINALIZADA', 'CANCELADA'];
 
 @Injectable()
@@ -139,21 +141,27 @@ export class EdicionesService {
     this.assertEditable(edicion);
     await this.assertClaseValida(edicion, input);
     const numero = input.numero ?? (await this.nextClaseNumber(edicionId));
-    return this.getClase(await this.repository.createClase(edicionId, { ...input, numero }));
+    return this.getClase(await this.repository.createClase(edicionId, { ...input, ...normalizeVirtual(input), numero }));
   }
 
   async updateClase(id: number, input: Partial<ClaseInput>): Promise<Clase> {
     const clase = await this.getClase(id);
     const edicion = await this.get(clase.edicionId);
     this.assertEditable(edicion);
+    const virtual: VirtualData = {
+      esVirtual: input.esVirtual ?? clase.esVirtual,
+      linkProfesor: input.linkProfesor === undefined ? clase.linkProfesor : input.linkProfesor,
+      linkAlumnos: input.linkAlumnos === undefined ? clase.linkAlumnos : input.linkAlumnos,
+    };
     await this.assertClaseValida(edicion, {
       ofertaId: input.ofertaId === undefined ? clase.ofertaId : input.ofertaId,
       profesorId: input.profesorId ?? clase.profesorId,
       fecha: input.fecha ?? clase.fecha,
       horaInicio: input.horaInicio ?? clase.horaInicio,
       horaFin: input.horaFin ?? clase.horaFin,
+      ...virtual,
     });
-    await this.repository.updateClase(id, input);
+    await this.repository.updateClase(id, { ...input, ...normalizeVirtual(virtual) });
     return this.getClase(id);
   }
 
@@ -173,10 +181,14 @@ export class EdicionesService {
 
   private async assertClaseValida(
     edicion: Edicion,
-    clase: Pick<ClaseInput, 'ofertaId' | 'profesorId' | 'fecha' | 'horaInicio' | 'horaFin'>,
+    clase: Pick<ClaseInput, 'ofertaId' | 'profesorId' | 'fecha' | 'horaInicio' | 'horaFin'> & VirtualData,
   ): Promise<void> {
     const problems: string[] = [];
     if (clase.horaFin <= clase.horaInicio) problems.push('La hora de fin debe ser posterior a la de inicio');
+    if (clase.esVirtual) {
+      if (!clase.linkProfesor) problems.push('Una clase virtual necesita el link de la videollamada para el profesor');
+      if (!clase.linkAlumnos) problems.push('Una clase virtual necesita el link de la videollamada para los alumnos');
+    }
     if (clase.fecha < edicion.inicio || clase.fecha > edicion.fin) {
       problems.push('La fecha de la clase debe estar dentro de las fechas de la edición');
     }
@@ -197,4 +209,9 @@ export class EdicionesService {
   private assertEditable(edicion: Edicion): void {
     if (TERMINAL.includes(edicion.estado)) throw new BadRequestException(`La edición está ${edicion.estado} y no admite cambios`);
   }
+}
+
+/** Una clase presencial no guarda links: al pasar de virtual a presencial se borran. */
+function normalizeVirtual(data: VirtualData): VirtualData {
+  return data.esVirtual ? data : { esVirtual: false, linkProfesor: null, linkAlumnos: null };
 }

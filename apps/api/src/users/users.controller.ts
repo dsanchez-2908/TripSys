@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, Roles } from '../auth/decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { CurrentUser as CurrentUserData } from './current-user.js';
-import { INTERNAL_ROLES } from './roles.js';
+import { INTERNAL_ROLES, ROLES } from './roles.js';
 import type { UserRecord } from './users.repository.js';
 import { UsersService } from './users.service.js';
 
@@ -16,7 +16,7 @@ const createSchema = z.object({
   username: usernameSchema,
   nombre: z.string().trim().min(1).max(100),
   apellido: z.string().trim().min(1).max(100),
-  email: z.email().max(200).nullable().default(null),
+  email: z.email('Ingresá un email válido: ahí se envía la clave provisoria').max(200),
   role: z.enum(INTERNAL_ROLES),
   provisionalPassword: z.string().min(1),
 });
@@ -30,6 +30,11 @@ const updateSchema = z.object({
 
 const resetSchema = z.object({ provisionalPassword: z.string().min(1) });
 
+const listQuerySchema = z.object({
+  role: z.enum(ROLES).optional(),
+  search: z.string().trim().optional(),
+});
+
 export type UserView = {
   id: number;
   username: string;
@@ -39,18 +44,25 @@ export type UserView = {
   role: string;
   active: boolean;
   mustChangePassword: boolean;
+  /** Si sigue con clave provisoria: hasta cuándo tiene para elegir la definitiva. */
+  provisionalExpiresAt: string | null;
+  /** `PLAZO_CLAVE_VENCIDO` cuando el sistema lo bloqueó por no cambiar la clave a tiempo. */
+  blockReason: string | null;
+  alumnoId: number | null;
+  profesorId: number | null;
   lastLoginAt: string | null;
   createdAt: string;
 };
 
+/** Administración de todos los usuarios: internos (alta y edición) y alumnos/profesores (estado y clave). */
 @Roles('ADMINISTRADOR')
 @Controller('usuarios')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   @Get()
-  async list(): Promise<UserView[]> {
-    return (await this.users.list()).map(toView);
+  async list(@Query(new ZodValidationPipe(listQuerySchema)) query: z.infer<typeof listQuerySchema>): Promise<UserView[]> {
+    return (await this.users.list({ roles: query.role ? [query.role] : undefined, search: query.search || undefined })).map(toView);
   }
 
   @Post()
@@ -64,7 +76,7 @@ export class UsersController {
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(updateSchema)) body: z.infer<typeof updateSchema>,
   ): Promise<UserView> {
-    return toView(await this.users.updateInternal(actor, id, body));
+    return toView(await this.users.updateUser(actor, id, body));
   }
 
   @Post(':id/reset-password')
@@ -73,7 +85,7 @@ export class UsersController {
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(resetSchema)) body: z.infer<typeof resetSchema>,
   ): Promise<void> {
-    await this.users.resetPassword(id, body.provisionalPassword);
+    await this.users.resetAnyPassword(id, body.provisionalPassword);
   }
 }
 
@@ -87,6 +99,10 @@ function toView(user: UserRecord): UserView {
     role: user.role,
     active: user.active,
     mustChangePassword: user.mustChangePassword,
+    provisionalExpiresAt: user.mustChangePassword ? (user.provisionalDeadline?.toISOString() ?? null) : null,
+    blockReason: user.blockReason,
+    alumnoId: user.alumnoId,
+    profesorId: user.profesorId,
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
   };

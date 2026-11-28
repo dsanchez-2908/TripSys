@@ -1,13 +1,17 @@
 import Box from '@mui/material/Box';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import type { GridColDef } from '@mui/x-data-grid';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import type { ResumenAlumno } from '../../api/portal-profesor';
 import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState, Section } from '../../components/Section';
 import { StateChip } from '../../components/StateChip';
 import { formatDate } from '../../lib/format';
+import { asistenciaCargada } from './asistencia.rules';
 import { ClaseItem, ClaseList } from './ClaseItem';
 import { edicionBadge } from './edicion-estado';
 import {
@@ -36,7 +40,11 @@ export function EdicionDetallePage({ edicionId }: { edicionId: number }) {
   const { data: ediciones } = useSuspenseQuery(misEdicionesQueryOptions);
   const { data: clases } = useSuspenseQuery(misClasesQueryOptions(edicionId));
   const { data: resumen } = useSuspenseQuery(resumenAsistenciaQueryOptions(edicionId));
+  const [verCargadas, setVerCargadas] = useState(false);
   const edicion = ediciones.find((item) => item.edicionId === edicionId);
+  const cargadas = clases.filter(asistenciaCargada).length;
+  // Por defecto solo las clases pendientes de tomar asistencia: las cargadas son de solo lectura.
+  const visibles = verCargadas ? clases : clases.filter((clase) => !asistenciaCargada(clase));
 
   return (
     <Stack spacing={2} sx={{ maxWidth: 1000, width: '100%' }}>
@@ -53,12 +61,33 @@ export function EdicionDetallePage({ edicionId }: { edicionId: number }) {
         </Typography>
       </Box>
 
-      <Section title="Mis clases" description="Solo las clases que dictás en esta edición." flush>
+      <Section
+        title="Mis clases"
+        description="Solo las clases que dictás en esta edición."
+        action={
+          cargadas > 0 && (
+            <FormControlLabel
+              label="Ver clases con asistencia cargada"
+              sx={{ '& .MuiFormControlLabel-label': { fontSize: 13 } }}
+              control={
+                <Switch
+                  size="small"
+                  checked={verCargadas}
+                  onChange={(event) => setVerCargadas(event.target.checked)}
+                />
+              }
+            />
+          )
+        }
+        flush
+      >
         {clases.length === 0 ? (
           <EmptyState>No tenés clases en esta edición.</EmptyState>
+        ) : visibles.length === 0 ? (
+          <EmptyState>No tenés clases pendientes de tomar asistencia.</EmptyState>
         ) : (
           <ClaseList>
-            {clases.map((clase) => (
+            {visibles.map((clase) => (
               <ClaseItem key={clase.claseId} clase={clase} showEdicion={false} />
             ))}
           </ClaseList>

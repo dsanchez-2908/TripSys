@@ -16,6 +16,11 @@ import {
   TwoColumns,
 } from './dashboard-parts';
 import { useDashboard } from './dashboard.queries';
+import {
+  AsistenciaPendientePanel,
+  BecasPendientesPanel,
+  ListaEsperaPanel,
+} from './dashboard-panels';
 
 function percent(value: number | null): string {
   return value === null ? '—' : `${value.toLocaleString('es-AR')} %`;
@@ -140,6 +145,12 @@ export function SupervisorDashboard() {
           ))}
         </ListSection>
       </TwoColumns>
+
+      <TwoColumns>
+        <BecasPendientesPanel data={data.becasPendientes} base="/supervisor" />
+        <AsistenciaPendientePanel data={data.asistenciaPendiente} base="/supervisor" />
+      </TwoColumns>
+      <ListaEsperaPanel data={data.listaEspera} base="/supervisor" />
     </DashboardPage>
   );
 }

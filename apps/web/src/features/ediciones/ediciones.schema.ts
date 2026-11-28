@@ -19,6 +19,7 @@ export const edicionSchema = z
     inscripcionDesde: isoDate('Ingresá la apertura de inscripción'),
     inscripcionHasta: isoDate('Ingresá el cierre de inscripción'),
     requisitos: optionalText(4000),
+    requisitosBeca: optionalText(4000),
   })
   .superRefine((value, ctx) => {
     if (value.inicio && value.fin && value.fin < value.inicio) {
@@ -56,7 +57,7 @@ export const ofertaSchema = z
     }
   });
 
-export const claseSchema = z
+const claseBaseSchema = z
   .object({
     profesorId: idString('Elegí el docente'),
     ofertaId: z.string(),
@@ -72,3 +73,45 @@ export const claseSchema = z
       ctx.addIssue({ code: 'custom', path: ['horaFin'], message: 'La hora de fin debe ser posterior al inicio' });
     }
   });
+
+/** Aparte del resto de la clase para que sus errores se vean junto con los de los demás campos. */
+const claseLinksSchema = z
+  .object({
+    esVirtual: z.boolean(),
+    linkProfesor: optionalText(500),
+    linkAlumnos: optionalText(500),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.esVirtual) return;
+    const links = [
+      { path: 'linkProfesor', label: 'el profesor' },
+      { path: 'linkAlumnos', label: 'los alumnos' },
+    ] as const;
+    for (const { path, label } of links) {
+      const link = value[path];
+      if (link === '') {
+        ctx.addIssue({
+          code: 'custom',
+          path: [path],
+          message: `Ingresá el link de la videollamada para ${label}`,
+        });
+      } else if (!isHttpsLink(link)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [path],
+          message: 'El link tiene que ser una dirección válida que empiece con https://',
+        });
+      }
+    }
+  });
+
+export const claseSchema = z.intersection(claseBaseSchema, claseLinksSchema);
+
+/** Link de videollamada: solo `https://`. */
+export function isHttpsLink(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:' && /^https:\/\/\S+$/i.test(value);
+  } catch {
+    return false;
+  }
+}

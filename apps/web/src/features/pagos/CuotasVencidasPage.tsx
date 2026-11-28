@@ -5,8 +5,9 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import type { CuotaPendiente } from '../../api/pagos';
 import { DataTable } from '../../components/data-table/DataTable';
 import { StateChip } from '../../components/StateChip';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { CuotaCondicionChip } from '../status/StatusChips';
+import { BecaImporte } from '../becas/BecaImporte';
 import { cuotasVencidasQueryOptions } from './pagos.queries';
 
 const columns: GridColDef<CuotaPendiente>[] = [
@@ -50,10 +51,12 @@ const columns: GridColDef<CuotaPendiente>[] = [
   {
     field: 'importe',
     headerName: 'Importe',
-    width: 130,
+    width: 230,
     align: 'right',
     headerAlign: 'right',
-    valueFormatter: (value: number) => formatMoney(value),
+    renderCell: ({ row }) => (
+      <BecaImporte importe={row.importe} importeOriginal={row.importeOriginal} align="right" />
+    ),
   },
   {
     field: 'pagoEnValidacion',

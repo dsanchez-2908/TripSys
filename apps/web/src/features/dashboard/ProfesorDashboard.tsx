@@ -61,7 +61,7 @@ export function ProfesorDashboard() {
       <TwoColumns>
         <Section title="Próximas clases" action={<DashLink to="/profesor/clases">Ver todas</DashLink>} flush>
           {proximas.length === 0 ? (
-            <EmptyState>No tenés más clases próximas.</EmptyState>
+            <EmptyState>No tenés más clases pendientes de tomar asistencia.</EmptyState>
           ) : (
             <ClaseList>
               {proximas.slice(0, 5).map((clase) => (

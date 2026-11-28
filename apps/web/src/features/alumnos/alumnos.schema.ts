@@ -8,6 +8,12 @@ const optionalEmail = z
   .trim()
   .max(200, 'Máximo 200 caracteres')
   .refine((value) => value === '' || z.email().safeParse(value).success, 'Email inválido');
+const requiredEmail = z
+  .string()
+  .trim()
+  .min(1, 'El email es obligatorio')
+  .max(200, 'Máximo 200 caracteres')
+  .pipe(z.email('Email inválido'));
 const dni = z
   .string()
   .trim()
@@ -26,7 +32,7 @@ export const createAlumnoSchema = z.object({
   nombre: required('El nombre'),
   apellido: required('El apellido'),
   dni,
-  email: optionalEmail,
+  email: requiredEmail,
 });
 
 export const personalSchema = z.object({

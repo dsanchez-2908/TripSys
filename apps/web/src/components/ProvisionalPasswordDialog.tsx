@@ -42,7 +42,9 @@ function Body({ subject, reset, onClose, open }: Props & { onClose: () => void; 
       error={mutation.error}
     >
       <DialogContentText>
-        Ingresá una clave provisoria para {subject}. Va a tener que cambiarla en su próximo ingreso.
+        Ingresá una clave provisoria para {subject}. Se la enviamos por mail y tiene un plazo
+        limitado (24 h por defecto) para ingresar y elegir su clave definitiva. Si estaba bloqueado
+        por no haberla cambiado a tiempo, se reactiva.
       </DialogContentText>
       <form.Field name="provisionalPassword">
         {(field) => (
@@ -52,7 +54,7 @@ function Body({ subject, reset, onClose, open }: Props & { onClose: () => void; 
             required
             autoFocus
             autoComplete="new-password"
-            helperText="El usuario deberá cambiarla en su primer ingreso"
+            helperText="Tendrá que cambiarla en su próximo ingreso"
           />
         )}
       </form.Field>

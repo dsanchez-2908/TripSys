@@ -4,7 +4,7 @@ import { CurrentUser, Roles } from '../auth/decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { CurrentUser as CurrentUserData } from '../users/current-user.js';
 import type { AsistenciaAlumno, ClaseContext, ProfesorEdicion, ProximaClase } from './asistencia.repository.js';
-import { AsistenciaService, type ClaseRoster, type EdicionAsistencia } from './asistencia.service.js';
+import { AsistenciaService, type AsistenciaPendiente, type ClaseAsistenciaView, type ClaseRoster, type EdicionAsistencia } from './asistencia.service.js';
 
 const registerSchema = z.object({
   registros: z
@@ -26,7 +26,7 @@ const registerSchema = z.object({
 
 const limitSchema = z.object({ limite: z.coerce.number().int().min(1).max(50).default(10) });
 
-/** Carga de asistencia: cada profesor opera solo sobre sus clases; Administración sobre todas; Supervisión solo lee. */
+/** Carga de asistencia: el profesor la carga una vez en sus clases; Administración y Supervisión la ven en todas y la corrigen. */
 @Controller()
 export class AsistenciaController {
   constructor(private readonly asistencia: AsistenciaService) {}
@@ -58,7 +58,7 @@ export class AsistenciaController {
     return this.asistencia.roster(user, id);
   }
 
-  @Roles('ADMINISTRADOR', 'PROFESOR')
+  @Roles('ADMINISTRADOR', 'SUPERVISOR', 'PROFESOR')
   @Put('clases/:id/asistencia')
   register(
     @CurrentUser() user: CurrentUserData,
@@ -66,6 +66,18 @@ export class AsistenciaController {
     @Body(new ZodValidationPipe(registerSchema)) body: z.infer<typeof registerSchema>,
   ): Promise<ClaseRoster> {
     return this.asistencia.register(user, id, body.registros);
+  }
+
+  @Roles('ADMINISTRADOR', 'SUPERVISOR')
+  @Get('ediciones/:id/clases-asistencia')
+  clasesDeEdicion(@Param('id', ParseIntPipe) id: number): Promise<ClaseAsistenciaView[]> {
+    return this.asistencia.clasesDeEdicion(id);
+  }
+
+  @Roles('ADMINISTRADOR', 'SUPERVISOR')
+  @Get('asistencia/pendientes')
+  pendientes(): Promise<AsistenciaPendiente> {
+    return this.asistencia.pendientes();
   }
 
   @Roles('ADMINISTRADOR', 'SUPERVISOR', 'PROFESOR')

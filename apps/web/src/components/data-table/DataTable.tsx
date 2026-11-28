@@ -31,6 +31,11 @@ type DataTableProps<Row extends GridValidRowModel> = Omit<
   toolbarExtra?: ReactNode;
   emptyMessage?: string;
   fit?: DataTableFit;
+  /**
+   * Para grillas anchas (con scroll horizontal): la columna de acciones queda fija a la derecha y
+   * su botón siempre visible.
+   */
+  pinActions?: boolean;
 };
 
 const FILL_PAPER_SX = {
@@ -48,6 +53,18 @@ const REVEAL_ROW_ACTIONS_SX = {
     [`& .MuiDataGrid-row:hover .${ROW_ACTION_CLASS}, & .MuiDataGrid-row:focus-within .${ROW_ACTION_CLASS}`]:
       { opacity: 1 },
   },
+} as const;
+
+const PINNED_ACTIONS_SX = {
+  '& .MuiDataGrid-cell[data-field="__actions"], & .MuiDataGrid-columnHeader[data-field="__actions"]': {
+    position: 'sticky',
+    right: 0,
+    zIndex: 2,
+    bgcolor: 'background.paper',
+    borderLeft: 1,
+    borderColor: 'divider',
+  },
+  '& .MuiDataGrid-row:hover .MuiDataGrid-cell[data-field="__actions"]': { bgcolor: 'secondary.main' },
 } as const;
 
 const GRID_LOOK_SX = {
@@ -74,6 +91,7 @@ export function DataTable<Row extends GridValidRowModel>({
   toolbarExtra,
   emptyMessage,
   fit = 'fill',
+  pinActions = false,
   localeText,
   initialState,
   sx,
@@ -124,7 +142,7 @@ export function DataTable<Row extends GridValidRowModel>({
         density="compact"
         sx={[
           GRID_LOOK_SX,
-          REVEAL_ROW_ACTIONS_SX,
+          pinActions ? PINNED_ACTIONS_SX : REVEAL_ROW_ACTIONS_SX,
           fit === 'fill' && { flex: 1, minHeight: 0 },
           ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
         ]}

@@ -50,10 +50,21 @@ export class KnexPagosRepository extends PagosRepository {
     const query = this.connection.current()('VW_PAGOS_DETALLE').orderBy('cdPago', 'desc');
     if (filter.estado) query.where('dsEstado', filter.estado);
     if (filter.alumnoId) query.where('cdAlumno', filter.alumnoId);
+    if (filter.alumno) {
+      const term = `%${filter.alumno}%`;
+      query.where((builder) => builder.where('dsAlumno', 'like', term).orWhere('dsDni', 'like', term));
+    }
     if (filter.edicionId) query.where('cdEdicion', filter.edicionId);
     if (filter.propuestaId) query.where('cdPropuesta', filter.propuestaId);
+    if (filter.medioPagoId) query.where('cdMedioPago', filter.medioPagoId);
     if (filter.desde) query.where('fePago', '>=', filter.desde);
     if (filter.hasta) query.where('fePago', '<=', filter.hasta);
+    if (filter.importeDesde !== undefined) query.where('nuImporte', '>=', filter.importeDesde);
+    if (filter.importeHasta !== undefined) query.where('nuImporte', '<=', filter.importeHasta);
+    if (filter.solicitaFactura !== undefined) query.where('snSolicitaFactura', filter.solicitaFactura ? 1 : 0);
+    if (filter.manual !== undefined) query.where('snRegistradoManual', filter.manual ? 1 : 0);
+    if (filter.facturaEstado === 'SIN_SOLICITUD') query.whereNull('cdSolicitudFactura');
+    else if (filter.facturaEstado) query.where('dsEstadoFactura', filter.facturaEstado);
     if (filter.search) {
       const term = `%${filter.search}%`;
       query.where((builder) => builder.where('dsAlumno', 'like', term).orWhere('dsDni', 'like', term).orWhere('dsPropuesta', 'like', term).orWhere('dsEdicion', 'like', term));
@@ -112,12 +123,26 @@ export class KnexPagosRepository extends PagosRepository {
     return row ? toFactura(row) : null;
   }
 
-  async markFacturaGestionada(id: number, userId: number, at: Date, observacion: string | null): Promise<boolean> {
-    const updated = await this.connection
-      .current()('TD_SOLICITUDES_FACTURA')
-      .where({ cdSolicitudFactura: id, dsEstado: 'PENDIENTE' })
-      .update({ dsEstado: 'GESTIONADA', cdUsuarioGestion: userId, feGestion: toDbDateTime(at), dsObservacion: observacion });
-    return updated === 1;
+  async attachFactura(id: number, file: { key: string; nombre: string }, userId: number, at: Date, observacion: string | null): Promise<void> {
+    await this.connection.current()('TD_SOLICITUDES_FACTURA').where({ cdSolicitudFactura: id }).update({
+      dsEstado: 'GESTIONADA',
+      dsArchivo: file.key,
+      dsArchivoNombre: file.nombre,
+      feArchivo: toDbDateTime(at),
+      cdUsuarioGestion: userId,
+      feGestion: toDbDateTime(at),
+      dsObservacion: observacion,
+    });
+  }
+
+  async facturaArchivo(pagoId: number): Promise<ComprobanteRef | null> {
+    const row = await this.connection
+      .current()('TD_SOLICITUDES_FACTURA as f')
+      .join('TD_PAGOS as p', 'p.cdPago', 'f.cdPago')
+      .where('f.cdPago', pagoId)
+      .whereNotNull('f.dsArchivo')
+      .first('f.dsArchivo', 'f.dsArchivoNombre', 'p.cdAlumno');
+    return row ? { key: row.dsArchivo, nombre: row.dsArchivoNombre ?? 'factura', alumnoId: row.cdAlumno } : null;
   }
 
   async cuotasPendientesDeAlumno(alumnoId: number): Promise<CuotaPendiente[]> {
@@ -141,7 +166,7 @@ export class KnexPagosRepository extends PagosRepository {
       .join('VW_PAGOS_DETALLE as v', 'v.cdPago', 'f.cdPago')
       .leftJoin('TD_CONDICIONES_FISCALES as cf', 'cf.cdCondicionFiscal', 'f.cdCondicionFiscal')
       .leftJoin('TD_USUARIOS as ug', 'ug.cdUsuario', 'f.cdUsuarioGestion')
-      .select('f.*', 'cf.dsCondicionFiscal', 'v.dsAlumno', 'v.dsPropuesta', 'v.dsEdicion', 'v.nuImporte', 'v.fePago', 'v.dsEstado as dsEstadoPago', this.connection.current().raw("CONCAT(ug.dsApellido, ', ', ug.dsNombre) AS dsUsuarioGestion"));
+      .select('f.*', 'cf.dsCondicionFiscal', 'v.cdAlumno', 'v.dsAlumno', 'v.dsPropuesta', 'v.dsEdicion', 'v.nuImporte', 'v.fePago', 'v.dsEstado as dsEstadoPago', this.connection.current().raw("CONCAT(ug.dsApellido, ', ', ug.dsNombre) AS dsUsuarioGestion"));
   }
 }
 
@@ -174,6 +199,8 @@ function toPago(row: Row): Pago {
     createdAt: toIso(row.feAlta as string)!,
     facturaId: (row.cdSolicitudFactura as number | null) ?? null,
     facturaEstado: (row.dsEstadoFactura as Pago['facturaEstado']) ?? null,
+    facturaDisponible: Number(row.snFacturaDisponible) === 1,
+    cuotaImporteOriginal: row.nuCuotaImporteOriginal === null || row.nuCuotaImporteOriginal === undefined ? null : Number(row.nuCuotaImporteOriginal),
   };
 }
 
@@ -181,6 +208,7 @@ function toFactura(row: Row): SolicitudFactura {
   return {
     id: row.cdSolicitudFactura as number,
     pagoId: row.cdPago as number,
+    alumnoId: row.cdAlumno as number,
     tipoComprobante: (row.dsTipoComprobante as string | null) ?? null,
     razonSocial: row.dsRazonSocial as string,
     tipoDocumento: row.dsTipoDocumento as DocumentType,
@@ -193,6 +221,9 @@ function toFactura(row: Row): SolicitudFactura {
     gestionadoPor: (row.dsUsuarioGestion as string | null) ?? null,
     gestionAt: toIso(row.feGestion as string | null),
     observacion: (row.dsObservacion as string | null) ?? null,
+    archivoNombre: (row.dsArchivoNombre as string | null) ?? null,
+    archivoAt: toIso(row.feArchivo as string | null),
+    archivoDisponible: row.dsArchivo !== null && row.dsArchivo !== undefined,
     createdAt: toIso(row.feAlta as string)!,
     alumno: row.dsAlumno as string,
     propuesta: row.dsPropuesta as string,
@@ -210,6 +241,7 @@ function toCuotaPendiente(row: Row): CuotaPendiente {
     numero: row.nuCuota as number,
     concepto: row.dsConcepto as string,
     importe: row.nuImporte as number,
+    importeOriginal: row.nuImporteOriginal === null || row.nuImporteOriginal === undefined ? null : Number(row.nuImporteOriginal),
     vencimiento: row.feVencimiento as string,
     alumnoId: row.cdAlumno as number,
     alumno: row.dsAlumno as string,

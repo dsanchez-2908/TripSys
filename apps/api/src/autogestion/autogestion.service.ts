@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AlumnosService } from '../alumnos/alumnos.service.js';
+import { BecasService } from '../becas/becas.service.js';
+import type { SolicitudBeca } from '../becas/becas.repository.js';
 import { AuthService, type LoginResult } from '../auth/auth.service.js';
 import { Clock, todayInArgentina } from '../common/clock.js';
 import { acceptsEnrollment } from '../ediciones/edicion.domain.js';
@@ -28,17 +30,24 @@ export type PropuestaDisponible = {
   inicio: string;
   fin: string;
   inscripcionHasta: string;
-  cupoMaximo: number;
-  disponibles: number;
-  enEspera: number;
+  /** El alumno solo ve si hay lugar: nunca la cantidad de cupos ni de inscriptos. */
+  cupo: 'DISPONIBLE' | 'SIN_CUPO';
   listaEspera: boolean;
   requisitos: string | null;
+  /** Condiciones para pedir una beca; `null` si la edición no ofrece becas. */
+  requisitosBeca: string | null;
   arancel: Pick<ArancelRecord, 'tipo' | 'nombre' | 'importeMatricula' | 'importeUnico' | 'cantidadCuotas' | 'importeCuota'> | null;
   miInscripcion: { id: number; estado: Inscripcion['estado'] } | null;
   accion: AccionDisponible;
 };
 
-export type DetalleDisponible = PropuestaDisponible & { componentes: Oferta[]; clases: Clase[] };
+export type OfertaPublica = Omit<Oferta, 'cupoMaximo' | 'ocupados' | 'disponibles' | 'enEspera'> & { cupo: 'DISPONIBLE' | 'SIN_CUPO' };
+
+export type ClasePublica = Omit<Clase, 'linkProfesor' | 'linkAlumnos'>;
+/** Clase de una cursada del alumno: ve el link de alumnos (nunca el del profesor). */
+export type ClaseAlumno = ClasePublica & { linkAlumnos: string | null; edicion: string; propuesta: string };
+
+export type DetalleDisponible = PropuestaDisponible & { componentes: OfertaPublica[]; clases: ClasePublica[] };
 
 export type MiInscripcion = Inscripcion & { cuotas: CuotaView[]; componentes: InscripcionComponente[] };
 
@@ -52,6 +61,7 @@ export class AutogestionService {
     private readonly ediciones: EdicionesService,
     private readonly inscripciones: InscripcionesService,
     private readonly propuestas: PropuestasService,
+    private readonly becas: BecasService,
     private readonly clock: Clock,
   ) {}
 
@@ -84,7 +94,7 @@ export class AutogestionService {
     const base = (await this.disponibles(user)).find((item) => item.edicionId === edicionId);
     if (!base) throw new NotFoundException('La edición no está disponible para inscripción');
     const [componentes, clases] = await Promise.all([this.ediciones.listOfertas(edicionId), this.ediciones.listClases(edicionId)]);
-    return { ...base, componentes: componentes.filter((oferta) => oferta.activo), clases };
+    return { ...base, componentes: componentes.filter((oferta) => oferta.activo).map(toOfertaPublica), clases: clases.map(toClasePublica) };
   }
 
   /** Circuito B: valida cupo y condiciones; si no hay cupo ofrece lista de espera (la decide el servicio de inscripciones). */
@@ -99,6 +109,24 @@ export class AutogestionService {
       });
     }
     return this.inscripciones.enroll({ alumnoId: alumno.id, edicionId, becaId: null }, user.id);
+  }
+
+  /** Inscribe al alumno (o reutiliza su inscripción vigente) y le registra el pedido de beca; la vacante queda reservada mientras se evalúa. */
+  async solicitarBeca(user: CurrentUser, edicionId: number, descripcion: string): Promise<SolicitudBeca> {
+    const alumno = await this.alumnos.ownLegajo(user);
+    await this.becas.assertOffered(edicionId);
+    const existing = (await this.inscripciones.list({ alumnoId: alumno.id, edicionId, estados: LIVE_STATES }))[0];
+    const inscripcion = existing ?? (await this.inscribirme(user, edicionId));
+    return this.becas.request(user, inscripcion.id, descripcion);
+  }
+
+  async solicitarBecaDeInscripcion(user: CurrentUser, inscripcionId: number, descripcion: string): Promise<SolicitudBeca> {
+    await this.own(user, inscripcionId);
+    return this.becas.request(user, inscripcionId, descripcion);
+  }
+
+  misBecas(user: CurrentUser): Promise<SolicitudBeca[]> {
+    return this.becas.list({ alumnoId: this.alumnoOf(user) });
   }
 
   async misInscripciones(user: CurrentUser): Promise<MiInscripcion[]> {
@@ -120,18 +148,19 @@ export class AutogestionService {
     return this.inscripciones.unselectComponent(id, seleccionId, user.id);
   }
 
-  /** Próximas clases de las cursadas confirmadas y habilitadas del alumno. */
-  async proximasClases(user: CurrentUser, limit: number): Promise<(Clase & { edicion: string; propuesta: string })[]> {
+  /** Próximas clases de las cursadas confirmadas y habilitadas del alumno, con el link de la videollamada si son virtuales. */
+  async proximasClases(user: CurrentUser, limit: number): Promise<ClaseAlumno[]> {
     const today = todayInArgentina(this.clock);
     const activas = (await this.inscripciones.list({ alumnoId: this.alumnoOf(user), estados: ['CONFIRMADA'] })).filter((item) => item.cursadaHabilitada);
-    const upcoming: (Clase & { edicion: string; propuesta: string })[] = [];
+    const upcoming: ClaseAlumno[] = [];
     for (const inscripcion of activas) {
       const selected = inscripcion.modoInscripcion === 'FLEXIBLE' ? await this.inscripciones.listComponentes(inscripcion.id) : [];
       const ofertas = new Set(selected.filter((item) => ['CONFIRMADA', 'APROBADA'].includes(item.estado)).map((item) => item.ofertaId));
       for (const clase of await this.ediciones.listClases(inscripcion.edicionId)) {
         if (clase.fecha < today) continue;
         if (clase.ofertaId !== null && !ofertas.has(clase.ofertaId)) continue;
-        upcoming.push({ ...clase, edicion: inscripcion.edicion, propuesta: inscripcion.propuesta });
+        const { linkProfesor: _hidden, ...visible } = clase;
+        upcoming.push({ ...visible, edicion: inscripcion.edicion, propuesta: inscripcion.propuesta });
       }
     }
     return upcoming.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.horaInicio.localeCompare(b.horaInicio)).slice(0, limit);
@@ -157,10 +186,24 @@ export class AutogestionService {
   }
 }
 
+function toClasePublica(clase: Clase): ClasePublica {
+  const { linkProfesor: _profesor, linkAlumnos: _alumnos, ...visible } = clase;
+  return visible;
+}
+
+function toOfertaPublica(oferta: Oferta): OfertaPublica {
+  const { cupoMaximo: _cupo, ocupados: _ocupados, disponibles, enEspera, ...rest } = oferta;
+  return { ...rest, cupo: hasSeat({ disponibles, enEspera }) ? 'DISPONIBLE' : 'SIN_CUPO' };
+}
+
+function hasSeat(edicion: Pick<Edicion, 'disponibles' | 'enEspera'>): boolean {
+  return edicion.disponibles > 0 && edicion.enEspera === 0;
+}
+
 function toDisponible(edicion: Edicion, propuesta: Propuesta, arancel: ArancelRecord | null, mine: Inscripcion | null): PropuestaDisponible {
   const accion: AccionDisponible = mine
     ? 'YA_INSCRIPTO'
-    : edicion.disponibles > 0 && edicion.enEspera === 0
+    : hasSeat(edicion)
       ? 'INSCRIBIRME'
       : edicion.listaEspera
         ? 'LISTA_ESPERA'
@@ -179,11 +222,10 @@ function toDisponible(edicion: Edicion, propuesta: Propuesta, arancel: ArancelRe
     inicio: edicion.inicio,
     fin: edicion.fin,
     inscripcionHasta: edicion.inscripcionHasta,
-    cupoMaximo: edicion.cupoMaximo,
-    disponibles: edicion.disponibles,
-    enEspera: edicion.enEspera,
+    cupo: hasSeat(edicion) ? 'DISPONIBLE' : 'SIN_CUPO',
     listaEspera: edicion.listaEspera,
     requisitos: [propuesta.requisitos, edicion.requisitos].filter(Boolean).join('\n') || null,
+    requisitosBeca: arancel && arancel.tipo !== 'GRATUITA' ? edicion.requisitosBeca?.trim() || propuesta.requisitosBeca?.trim() || null : null,
     arancel: arancel
       ? {
           tipo: arancel.tipo,

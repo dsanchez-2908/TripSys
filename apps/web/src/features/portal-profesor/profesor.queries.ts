@@ -51,8 +51,9 @@ export function useSaveAsistencia(claseId: number) {
     mutationFn: (registros: RegistroAsistencia[]) => saveAsistencia(claseId, registros),
     onSuccess: (roster) => {
       queryClient.setQueryData(rosterQueryOptions(claseId).queryKey, roster);
+      // Próximas clases, clases de la edición, resumen y dashboard cambian al cargar la asistencia.
       return Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['profesor', 'ediciones'] }),
+        queryClient.invalidateQueries({ queryKey: ['profesor'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
     },

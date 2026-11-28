@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Quer
 import { z } from 'zod';
 import { Roles } from '../auth/decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
-import type { Profesor } from './profesores.repository.js';
+import type { Profesor, ProfesorFilter } from './profesores.repository.js';
 import { ProfesoresService } from './profesores.service.js';
 
 const nullableText = (max: number) =>
@@ -37,9 +37,21 @@ const updateSchema = z.object({
 
 const resetSchema = z.object({ provisionalPassword: z.string().min(1) });
 
+const optionalFilterText = z.string().trim().max(100).optional();
 const listQuerySchema = z.object({
   search: z.string().trim().optional(),
   activo: z.enum(['true', 'false']).optional(),
+  nombre: optionalFilterText,
+  apellido: optionalFilterText,
+  dni: optionalFilterText,
+  email: optionalFilterText,
+  telefono: optionalFilterText,
+  usuario: optionalFilterText,
+  especialidad: optionalFilterText,
+  altaDesde: z.iso.date().optional(),
+  altaHasta: z.iso.date().optional(),
+  propuestaId: z.coerce.number().int().positive().optional(),
+  edicionId: z.coerce.number().int().positive().optional(),
 });
 
 @Controller('profesores')
@@ -49,9 +61,10 @@ export class ProfesoresController {
   @Roles('ADMINISTRADOR', 'SUPERVISOR')
   @Get()
   list(@Query(new ZodValidationPipe(listQuerySchema)) query: z.infer<typeof listQuerySchema>): Promise<Profesor[]> {
+    const { activo, ...rest } = query;
     return this.profesores.list({
-      search: query.search || undefined,
-      activo: query.activo === undefined ? undefined : query.activo === 'true',
+      ...(Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== '' && value !== undefined)) as ProfesorFilter),
+      activo: activo === undefined ? undefined : activo === 'true',
     });
   }
 

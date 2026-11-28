@@ -1,4 +1,5 @@
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -9,22 +10,41 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { CalendarDays, Clock, Users, Wallet } from 'lucide-react';
 import { EmptyState, Section } from '../../components/Section';
 import { StateChip } from '../../components/StateChip';
 import { formatDate } from '../../lib/format';
 import { formatHours } from '../../lib/schedule';
-import { propuestaQueryOptions } from './alumno.queries';
+import { misInscripcionesQueryOptions, propuestaQueryOptions } from './alumno.queries';
+import { BecaAviso, BecaChip } from './BecaEstado';
+import { SolicitarBecaDialog, useSolicitarBecaFlow } from './beca-flow';
+import { CupoChip } from './CupoChip';
 import { EnrolledDialog, useEnrollFlow } from './enroll-flow';
-import { AccionButton, cupoLabel, Fact } from './PropuestasPage';
-import { ACCION_HINT, arancelSummary } from './portal-alumno.rules';
+import { AccionButton, Fact } from './PropuestasPage';
+import { ACCION_HINT, arancelSummary, becaTargetOf } from './portal-alumno.rules';
 
 /** Detalle de una edición abierta: descripción, componentes con su cupo y cronograma con docentes. */
 export function PropuestaDetalle({ edicionId }: { edicionId: number }) {
   const { data: propuesta } = useSuspenseQuery(propuestaQueryOptions(edicionId));
+  const { data: inscripciones } = useQuery(misInscripcionesQueryOptions);
   const { run, pending } = useEnrollFlow();
+  const { run: runBeca } = useSolicitarBecaFlow();
   const hint = ACCION_HINT[propuesta.accion];
+  const inscripcion = inscripciones?.find((item) => item.id === propuesta.miInscripcion?.id);
+  const becaTarget = becaTargetOf(propuesta, inscripcion);
+  // Con la beca en evaluación el alumno no puede informar pagos: el aviso lo explica.
+  const avisoBeca = inscripcion?.solicitudBeca ? <BecaAviso inscripcion={inscripcion} /> : null;
+
+  function solicitarBeca() {
+    if (!becaTarget || !propuesta.requisitosBeca) return;
+    void runBeca({
+      propuesta: propuesta.propuesta,
+      edicion: propuesta.edicion,
+      requisitos: propuesta.requisitosBeca,
+      target: becaTarget,
+    });
+  }
 
   return (
     <Stack spacing={2} sx={{ maxWidth: 1000, width: '100%' }}>
@@ -41,6 +61,7 @@ export function PropuestaDetalle({ edicionId }: { edicionId: number }) {
               {propuesta.modoInscripcion === 'FLEXIBLE' && (
                 <Chip size="small" variant="outlined" label="Inscripción flexible" />
               )}
+              {inscripcion && <BecaChip inscripcion={inscripcion} />}
             </Stack>
             <Box>
               <Typography variant="h2" sx={{ fontSize: 22 }}>
@@ -54,7 +75,9 @@ export function PropuestaDetalle({ edicionId }: { edicionId: number }) {
                 {formatDate(propuesta.inicio)} al {formatDate(propuesta.fin)} · inscripción hasta el{' '}
                 {formatDate(propuesta.inscripcionHasta)}
               </Fact>
-              <Fact icon={<Users size={14} />}>{cupoLabel(propuesta)}</Fact>
+              <Fact icon={<Users size={14} />}>
+                <CupoChip cupo={propuesta.cupo} />
+              </Fact>
               <Fact icon={<Wallet size={14} />}>{arancelSummary(propuesta.arancel)}</Fact>
             </Stack>
           </Stack>
@@ -66,8 +89,14 @@ export function PropuestaDetalle({ edicionId }: { edicionId: number }) {
               fullWidth
             />
             {hint && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{hint}</Typography>}
+            {becaTarget && (
+              <Button variant="outlined" color="inherit" fullWidth onClick={solicitarBeca}>
+                Solicitar beca
+              </Button>
+            )}
           </Stack>
         </Stack>
+        {avisoBeca && <Box sx={{ mt: 2 }}>{avisoBeca}</Box>}
       </Paper>
 
       {propuesta.descripcion && (
@@ -98,7 +127,7 @@ export function PropuestaDetalle({ edicionId }: { edicionId: number }) {
                 <TableRow>
                   <TableCell>Componente</TableCell>
                   <TableCell>Período</TableCell>
-                  <TableCell>Cupo</TableCell>
+                  <TableCell>Lugares</TableCell>
                   <TableCell />
                 </TableRow>
               </TableHead>
@@ -119,16 +148,11 @@ export function PropuestaDetalle({ edicionId }: { edicionId: number }) {
                         : '—'}
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      {oferta.disponibles > 0
-                        ? `${oferta.disponibles} de ${oferta.cupoMaximo} disponibles`
-                        : 'Sin cupo'}
+                      <CupoChip cupo={oferta.cupo} />
                     </TableCell>
                     <TableCell>
-                      {oferta.disponibles === 0 && (
-                        <StateChip
-                          tone={oferta.listaEspera ? 'info' : 'neutral'}
-                          label={oferta.listaEspera ? 'Con lista de espera' : 'Completo'}
-                        />
+                      {oferta.cupo === 'SIN_CUPO' && oferta.listaEspera && (
+                        <StateChip tone="info" label="Con lista de espera" />
                       )}
                     </TableCell>
                   </TableRow>
@@ -172,7 +196,14 @@ export function PropuestaDetalle({ edicionId }: { edicionId: number }) {
                       )}
                     </TableCell>
                     <TableCell>{clase.profesor}</TableCell>
-                    <TableCell>{clase.lugar ?? '—'}</TableCell>
+                    <TableCell>
+                      {clase.lugar ?? (clase.esVirtual ? '' : '—')}
+                      {clase.esVirtual && (
+                        <Box component="span" sx={{ ml: clase.lugar ? 1 : 0 }}>
+                          <StateChip tone="info" label="Virtual" />
+                        </Box>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -181,6 +212,7 @@ export function PropuestaDetalle({ edicionId }: { edicionId: number }) {
         )}
       </Section>
       <EnrolledDialog />
+      <SolicitarBecaDialog />
     </Stack>
   );
 }

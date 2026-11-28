@@ -153,6 +153,7 @@ function toEdicionColumns(input: Partial<EdicionInput>): Record<string, unknown>
   if (input.inscripcionDesde !== undefined) columns.feInscripcionDesde = input.inscripcionDesde;
   if (input.inscripcionHasta !== undefined) columns.feInscripcionHasta = input.inscripcionHasta;
   if (input.requisitos !== undefined) columns.dsRequisitos = input.requisitos;
+  if (input.requisitosBeca !== undefined) columns.dsRequisitosBeca = input.requisitosBeca;
   return columns;
 }
 
@@ -177,6 +178,9 @@ function toClaseColumns(input: Partial<ClaseInput>): Record<string, unknown> {
   if (input.horaFin !== undefined) columns.feHoraFin = input.horaFin;
   if (input.tema !== undefined) columns.dsTema = input.tema;
   if (input.lugar !== undefined) columns.dsLugar = input.lugar;
+  if (input.esVirtual !== undefined) columns.snVirtual = input.esVirtual ? 1 : 0;
+  if (input.linkProfesor !== undefined) columns.dsLinkProfesor = input.linkProfesor;
+  if (input.linkAlumnos !== undefined) columns.dsLinkAlumnos = input.linkAlumnos;
   return columns;
 }
 
@@ -200,6 +204,7 @@ function toEdicion(row: Row): Edicion {
     inscripcionDesde: row.feInscripcionDesde as string,
     inscripcionHasta: row.feInscripcionHasta as string,
     requisitos: row.dsRequisitos as string | null,
+    requisitosBeca: (row.dsRequisitosBeca as string | null) ?? null,
     estado: row.dsEstado as EdicionEstado,
     ocupados: Number(row.nuOcupados),
     disponibles: Number(row.nuDisponibles),
@@ -240,5 +245,8 @@ function toClase(row: Row): Clase {
     horaFin: hhmm(row.feHoraFin),
     tema: row.dsTema as string | null,
     lugar: row.dsLugar as string | null,
+    esVirtual: row.snVirtual === 1,
+    linkProfesor: (row.dsLinkProfesor as string | null) ?? null,
+    linkAlumnos: (row.dsLinkAlumnos as string | null) ?? null,
   };
 }

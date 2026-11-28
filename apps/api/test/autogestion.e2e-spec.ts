@@ -93,9 +93,11 @@ describe('autogestión de alumnos: circuitos A y B y auto-registro (e2e)', () =>
     const ocupante = await createAlumno(admin);
     await admin.post('/api/inscripciones').send({ alumnoId: ocupante.id, edicionId: llena.id }).expect(201);
 
-    const lista = (await sessionAlumno.get('/api/autogestion/propuestas').expect(200)).body as { edicionId: number; accion: string; disponibles: number }[];
-    expect(lista.find((item) => item.edicionId === llena.id)).toMatchObject({ accion: 'LISTA_ESPERA', disponibles: 0 });
-    expect(lista.find((item) => item.edicionId === otra.id)?.accion).toBe('INSCRIBIRME');
+    const lista = (await sessionAlumno.get('/api/autogestion/propuestas').expect(200)).body as { edicionId: number; accion: string; cupo: string }[];
+    expect(lista.find((item) => item.edicionId === llena.id)).toMatchObject({ accion: 'LISTA_ESPERA', cupo: 'SIN_CUPO' });
+    expect(lista.find((item) => item.edicionId === otra.id)).toMatchObject({ accion: 'INSCRIBIRME', cupo: 'DISPONIBLE' });
+    // El alumno nunca recibe cantidades de cupo ni de inscriptos.
+    expect(JSON.stringify(lista)).not.toMatch(/cupoMaximo|disponibles|enEspera|ocupados/);
 
     const enEspera = (await sessionAlumno.post('/api/autogestion/inscripciones').send({ edicionId: llena.id }).expect(201)).body;
     expect(enEspera).toMatchObject({ estado: 'LISTA_ESPERA', ordenEspera: 1 });
@@ -122,7 +124,8 @@ describe('autogestión de alumnos: circuitos A y B y auto-registro (e2e)', () =>
     const session = await t.sessionFor('alumno');
     const inscripcion = (await session.post('/api/autogestion/inscripciones').send({ edicionId: edicion.id }).expect(201)).body;
     const detalle = (await session.get(`/api/autogestion/propuestas/${edicion.id}`).expect(200)).body;
-    expect(detalle.componentes[0]).toMatchObject({ componente: 'Hotelería', disponibles: 3 });
+    expect(detalle.componentes[0]).toMatchObject({ componente: 'Hotelería', cupo: 'DISPONIBLE' });
+    expect(JSON.stringify(detalle)).not.toMatch(/cupoMaximo|disponibles|enEspera|ocupados/);
 
     const elegido = (await session.post(`/api/mis-inscripciones/${inscripcion.id}/componentes`).send({ ofertaId: oferta.id }).expect(201)).body;
     expect(elegido[0].estado).toBe('CONFIRMADA');

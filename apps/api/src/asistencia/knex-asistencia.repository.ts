@@ -6,6 +6,7 @@ import {
   AsistenciaRepository,
   type AttendanceInput,
   type ClaseContext,
+  type ClasePendiente,
   type ProfesorEdicion,
   type ProximaClase,
   type RosterEntry,
@@ -120,8 +121,26 @@ export class KnexAsistenciaRepository extends AsistenciaRepository {
       .where('cl.cdProfesor', profesorId)
       .where('cl.feClase', '>=', today)
       .whereIn('e.dsEstado', ['ABIERTA', 'EN_CURSO'])
+      // Una vez cargada la asistencia la clase deja de ofrecerse al profesor.
+      .whereNotExists(this.connection.current()('TD_ASISTENCIAS as s').whereRaw('s.cdClase = cl.cdClase').select(this.connection.current().raw('1')))
       .orderBy(['cl.feClase', 'cl.feHoraInicio'])
       .limit(limit);
+    return rows.map(toClase);
+  }
+
+  async clasesDeEdicion(edicionId: number): Promise<ClaseContext[]> {
+    const rows = await this.claseQuery().where('cl.cdEdicion', edicionId).orderBy(['cl.feClase', 'cl.feHoraInicio', 'cl.cdClase']);
+    return rows.map(toClase);
+  }
+
+  async clasesSinAsistencia(today: string): Promise<ClasePendiente[]> {
+    const db = this.connection.current();
+    const rows = await this.claseQuery()
+      .where('cl.feClase', '<', today)
+      .where('p.snRequiereAsistencia', 1)
+      .whereNot('e.dsEstado', 'CANCELADA')
+      .whereNotExists(db('TD_ASISTENCIAS as s').whereRaw('s.cdClase = cl.cdClase').select(db.raw('1')))
+      .orderBy(['cl.feClase', 'cl.feHoraInicio']);
     return rows.map(toClase);
   }
 
@@ -209,13 +228,23 @@ export class KnexAsistenciaRepository extends AsistenciaRepository {
   }
 
   private claseQuery() {
-    return this.connection
-      .current()('TD_CLASES as cl')
+    const db = this.connection.current();
+    return db('TD_CLASES as cl')
       .join('TD_EDICIONES as e', 'e.cdEdicion', 'cl.cdEdicion')
       .join('TD_PROPUESTAS as p', 'p.cdPropuesta', 'e.cdPropuesta')
+      .join('TD_PROFESORES as pr', 'pr.cdProfesor', 'cl.cdProfesor')
       .leftJoin('TD_EDICIONES_COMPONENTES as ec', 'ec.cdEdicionComponente', 'cl.cdEdicionComponente')
       .leftJoin('TD_COMPONENTES as c', 'c.cdComponente', 'ec.cdComponente')
-      .select('cl.*', 'e.dsEdicion', 'p.dsPropuesta', 'p.snRequiereAsistencia', 'c.dsComponente');
+      .select(
+        'cl.*',
+        'e.dsEdicion',
+        'p.dsPropuesta',
+        'p.snRequiereAsistencia',
+        'c.dsComponente',
+        'pr.dsNombre as dsNombreProfesor',
+        'pr.dsApellido as dsApellidoProfesor',
+        db.raw('(SELECT COUNT(*) FROM TD_ASISTENCIAS s WHERE s.cdClase = cl.cdClase) AS nuRegistrados'),
+      );
   }
 }
 
@@ -234,5 +263,10 @@ function toClase(row: Row): ClaseContext {
     horaInicio: hhmm(row.feHoraInicio),
     horaFin: hhmm(row.feHoraFin),
     tema: (row.dsTema as string | null) ?? null,
+    profesor: `${row.dsApellidoProfesor as string}, ${row.dsNombreProfesor as string}`,
+    esVirtual: row.snVirtual === 1,
+    linkProfesor: (row.dsLinkProfesor as string | null) ?? null,
+    linkAlumnos: (row.dsLinkAlumnos as string | null) ?? null,
+    registrados: Number(row.nuRegistrados),
   };
 }

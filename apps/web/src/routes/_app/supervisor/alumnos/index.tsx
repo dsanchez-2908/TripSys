@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { alumnosQueryOptions } from '../../../../features/alumnos/alumnos.queries';
+import { alumnosSearchQueryOptions } from '../../../../features/alumnos/alumnos.queries';
 import { AlumnosPage } from '../../../../features/alumnos/AlumnosPage';
 
 export const Route = createFileRoute('/_app/supervisor/alumnos/')({
-  loader: ({ context }) => context.queryClient.ensureQueryData(alumnosQueryOptions),
+  loader: ({ context }) => context.queryClient.ensureQueryData(alumnosSearchQueryOptions()),
   component: AlumnosPage,
 });

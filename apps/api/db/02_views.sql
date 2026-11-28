@@ -49,6 +49,7 @@ SELECT p.cdPago,
        p.cdCuota,
        c.nuCuota,
        c.dsConcepto,
+       c.nuImporteOriginal AS nuCuotaImporteOriginal,
        p.cdMedioPago,
        m.dsMedioPago,
        p.nuImporte,
@@ -65,7 +66,8 @@ SELECT p.cdPago,
        p.dsMotivoRechazo,
        p.feAlta,
        f.cdSolicitudFactura,
-       f.dsEstado AS dsEstadoFactura
+       f.dsEstado AS dsEstadoFactura,
+       (f.dsArchivo IS NOT NULL) AS snFacturaDisponible
 FROM TD_PAGOS p
 JOIN TD_ALUMNOS a ON a.cdAlumno = p.cdAlumno
 JOIN TD_INSCRIPCIONES i ON i.cdInscripcion = p.cdInscripcion
@@ -91,6 +93,7 @@ SELECT c.cdCuota,
        c.nuCuota,
        c.dsConcepto,
        c.nuImporte,
+       c.nuImporteOriginal,
        c.feVencimiento,
        i.dsEstado AS dsEstadoInscripcion,
        EXISTS (SELECT 1 FROM TD_PAGOS p WHERE p.cdCuota = c.cdCuota AND p.dsEstado = 'PENDIENTE') AS snPagoEnValidacion

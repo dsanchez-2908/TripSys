@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentUser, Public, Roles } from '../auth/decorators.js';
 import { SESSION_COOKIE, sessionCookieOptions } from '../auth/session-cookie.js';
+import type { SolicitudBeca } from '../becas/becas.repository.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { Env } from '../config/env.schema.js';
 import type { Inscripcion, InscripcionComponente } from '../inscripciones/inscripciones.repository.js';
@@ -20,6 +21,8 @@ const registerSchema = z.object({
   email: z.email().max(200),
 });
 const enrollSchema = z.object({ edicionId: z.number().int().positive() });
+const becaSchema = z.object({ descripcion: z.string().trim().min(5, 'Contanos por qué pedís la beca').max(2000) });
+const becaEdicionSchema = becaSchema.extend({ edicionId: z.number().int().positive() });
 const selectSchema = z.object({ ofertaId: z.number().int().positive() });
 const limitSchema = z.object({ limite: z.coerce.number().int().min(1).max(50).default(10) });
 
@@ -71,6 +74,28 @@ export class AutogestionController {
     return this.autogestion.inscribirme(user, body.edicionId);
   }
 
+  @Post('autogestion/becas')
+  solicitarBeca(
+    @CurrentUser() user: CurrentUserData,
+    @Body(new ZodValidationPipe(becaEdicionSchema)) body: z.infer<typeof becaEdicionSchema>,
+  ): Promise<SolicitudBeca> {
+    return this.autogestion.solicitarBeca(user, body.edicionId, body.descripcion);
+  }
+
+  @Post('mis-inscripciones/:id/beca')
+  solicitarBecaDeInscripcion(
+    @CurrentUser() user: CurrentUserData,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(becaSchema)) body: z.infer<typeof becaSchema>,
+  ): Promise<SolicitudBeca> {
+    return this.autogestion.solicitarBecaDeInscripcion(user, id, body.descripcion);
+  }
+
+  @Get('mis-becas')
+  misBecas(@CurrentUser() user: CurrentUserData): Promise<SolicitudBeca[]> {
+    return this.autogestion.misBecas(user);
+  }
+
   @Get('mis-inscripciones')
   mias(@CurrentUser() user: CurrentUserData): Promise<MiInscripcion[]> {
     return this.autogestion.misInscripciones(user);
@@ -106,5 +131,11 @@ export class AutogestionController {
     @Query(new ZodValidationPipe(limitSchema)) query: z.infer<typeof limitSchema>,
   ): ReturnType<AutogestionService['proximasClases']> {
     return this.autogestion.proximasClases(user, query.limite);
+  }
+
+  /** "Mis clases": todas las clases por venir de mis cursadas, con el link si son virtuales. */
+  @Get('autogestion/mis-clases')
+  misClases(@CurrentUser() user: CurrentUserData): ReturnType<AutogestionService['proximasClases']> {
+    return this.autogestion.proximasClases(user, 200);
   }
 }

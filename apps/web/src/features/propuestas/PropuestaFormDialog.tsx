@@ -33,6 +33,7 @@ function Body({ propuesta, open, onClose }: Props & { open: boolean; onClose: ()
       modoInscripcion: (propuesta?.modoInscripcion ?? 'CERRADA') as 'CERRADA' | 'FLEXIBLE',
       requiereAsistencia: propuesta?.requiereAsistencia ?? true,
       requisitos: propuesta?.requisitos ?? '',
+      requisitosBeca: propuesta?.requisitosBeca ?? '',
       activa: propuesta?.activa ?? true,
     },
     validators: { onChange: propuestaSchema },
@@ -45,6 +46,7 @@ function Body({ propuesta, open, onClose }: Props & { open: boolean; onClose: ()
         duracionId: toId(input.duracionId),
         descripcion: emptyToNull(input.descripcion),
         requisitos: emptyToNull(input.requisitos),
+        requisitosBeca: emptyToNull(input.requisitosBeca),
       };
       mutation.mutate(payload, {
         onSuccess: () => {
@@ -104,6 +106,17 @@ function Body({ propuesta, open, onClose }: Props & { open: boolean; onClose: ()
       </form.Field>
       <form.Field name="requisitos">
         {(field) => <FormTextField field={field} label="Requisitos" multiline rows={2} />}
+      </form.Field>
+      <form.Field name="requisitosBeca">
+        {(field) => (
+          <FormTextField
+            field={field}
+            label="Requisitos de beca"
+            multiline
+            rows={3}
+            helperText="Si lo completás, los alumnos ven el botón “Solicitar beca” con estos requisitos. Dejalo vacío si no ofrece becas. El de la edición reemplaza al de la propuesta."
+          />
+        )}
       </form.Field>
       <Typography component="div" sx={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
         <form.Field name="requiereAsistencia">

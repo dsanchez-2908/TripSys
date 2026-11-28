@@ -17,6 +17,8 @@ export type EmailMessage = {
 
 export type DeliveryResult = 'ENVIADO' | 'SIMULADO';
 
+const SMTP_TIMEOUT_MS = 10_000;
+
 /** Envío real de un email: el puerto detrás del cual vive SMTP (en desarrollo, el log o un fake). */
 export abstract class EmailTransport {
   abstract deliver(message: EmailMessage): Promise<DeliveryResult>;
@@ -48,6 +50,12 @@ export class ConfiguredEmailTransport extends EmailTransport {
       host: smtp.host,
       port: smtp.port,
       secure: smtp.secure,
+      // Sin SSL directo se exige STARTTLS: a veces Gmail no lo negocia y rechaza con 530 por falta de AUTH.
+      requireTLS: !smtp.secure,
+      // Un SMTP colgado no debe dejar esperando al alumno que informa un pago.
+      connectionTimeout: SMTP_TIMEOUT_MS,
+      greetingTimeout: SMTP_TIMEOUT_MS,
+      socketTimeout: SMTP_TIMEOUT_MS,
       auth: smtp.user ? { user: smtp.user, pass: password } : undefined,
     });
     await transporter.sendMail({

@@ -9,11 +9,12 @@ import { FilesService, type UploadedFile } from '../files/files.service.js';
 import { History } from '../history/history.js';
 import { type CuotaCondicion, cuotaCondicion } from '../inscripciones/inscripcion.domain.js';
 import { InscripcionesService } from '../inscripciones/inscripciones.service.js';
+import type { Inscripcion } from '../inscripciones/inscripciones.repository.js';
 import { EmailService } from '../notifications/email.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { CurrentUser } from '../users/current-user.js';
 import { UsersService } from '../users/users.service.js';
-import { buildPagoPendienteEmail, buildPagoRechazadoEmail } from './pago-emails.js';
+import { buildFacturaDisponibleEmail, buildPagoPendienteEmail, buildPagoRechazadoEmail } from './pago-emails.js';
 import { type FacturaData, type PagoEstado, assertValidFacturaData, canValidate, normalizeDocument } from './pago.domain.js';
 import {
   type ComprobanteRef,
@@ -36,6 +37,10 @@ export type InformPagoInput = {
 export type CuotaPendienteView = CuotaPendiente & { condicion: CuotaCondicion };
 
 export type PagosDeAlumno = { pagos: Pago[]; cuotasPendientes: CuotaPendienteView[] };
+
+export type DatosTransferencia = { alias: string | null; cbu: string | null; titular: string | null; banco: string | null };
+
+const FACTURA_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'];
 
 @Injectable()
 export class PagosService {
@@ -69,6 +74,7 @@ export class PagosService {
     if (user.alumnoId === null) throw new NotFoundException('El usuario no es alumno');
     const inscripcion = await this.inscripciones.get(input.inscripcionId);
     if (inscripcion.alumnoId !== user.alumnoId) throw new NotFoundException('Inscripción inexistente');
+    this.assertNoBecaPending(inscripcion, 'Tu solicitud de beca está en evaluación: cuando se resuelva vas a poder informar el pago.');
 
     const medio = await this.catalogos.get('medios-pago', input.medioPagoId);
     if (!medio.activo) throw new BadRequestException('El medio de pago está inactivo');
@@ -113,6 +119,7 @@ export class PagosService {
   /** Cobro en persona (efectivo/tarjeta): lo registra Administración o Contaduría y queda aprobado en el acto. */
   async registerManual(user: CurrentUser, input: InformPagoInput, file: UploadedFile | undefined): Promise<Pago> {
     const inscripcion = await this.inscripciones.get(input.inscripcionId);
+    this.assertNoBecaPending(inscripcion, 'El alumno tiene una solicitud de beca en evaluación: resolvela antes de registrar un pago.');
     const medio = await this.catalogos.get('medios-pago', input.medioPagoId);
     if (!medio.activo) throw new BadRequestException('El medio de pago está inactivo');
     const cuotaId = await this.resolveCuota(inscripcion.id, input.cuotaId);
@@ -208,18 +215,42 @@ export class PagosService {
     return this.repository.listFacturas(filter);
   }
 
-  /** En esta etapa no se emite factura electrónica: solo se marca la solicitud como gestionada por el área. */
-  async gestionarFactura(user: CurrentUser, id: number, observacion: string | null): Promise<SolicitudFactura> {
+  /** Se sube el archivo de la factura emitida: la solicitud queda gestionada y se le avisa al alumno que ya puede descargarla. */
+  async cargarFactura(user: CurrentUser, id: number, file: UploadedFile | undefined, observacion: string | null): Promise<SolicitudFactura> {
     const factura = await this.repository.findFactura(id);
     if (!factura) throw new NotFoundException('Solicitud de factura inexistente');
-    if (factura.estado !== 'PENDIENTE') throw new ConflictException('La solicitud ya fue gestionada');
+    if (factura.estadoPago !== 'APROBADO') throw new ConflictException('Solo se factura un pago aprobado');
+    const previous = await this.repository.facturaArchivo(factura.pagoId);
+    const stored = await this.files.save('facturas', file, FACTURA_EXTENSIONS);
     await this.transactions.run(async () => {
-      if (!(await this.repository.markFacturaGestionada(id, user.id, this.clock.now(), observacion))) {
-        throw new ConflictException('La solicitud ya fue gestionada');
-      }
-      await this.history.record({ entity: 'PAGO', entityId: factura.pagoId, action: 'FACTURA_GESTIONADA', detail: { observacion }, userId: user.id });
+      await this.repository.attachFactura(id, { key: stored.key, nombre: stored.originalName }, user.id, this.clock.now(), observacion);
+      await this.history.record({ entity: 'PAGO', entityId: factura.pagoId, action: 'FACTURA_CARGADA', detail: { archivo: stored.originalName, observacion }, userId: user.id });
     });
+    if (previous) await this.files.remove(previous.key);
+
+    const alumno = await this.alumnos.findById(factura.alumnoId);
+    if (alumno?.email) {
+      const link = `${this.config.get('APP_PUBLIC_URL', { infer: true }).replace(/\/$/, '')}/alumno/pagos`;
+      await this.email.send(buildFacturaDisponibleEmail(factura, link, alumno.email, previous !== null));
+    }
     return (await this.repository.findFactura(id))!;
+  }
+
+  /** El alumno descarga la factura de sus pagos; el personal autorizado, cualquiera. */
+  async factura(user: CurrentUser, pagoId: number): Promise<{ content: Buffer; contentType: string; nombre: string }> {
+    const ref = await this.repository.facturaArchivo(pagoId);
+    if (!ref || (user.role === 'ALUMNO' && ref.alumnoId !== user.alumnoId)) throw new NotFoundException('La factura todavía no está disponible');
+    return this.readFile(ref);
+  }
+
+  /** Datos de la cuenta a la que el alumno transfiere; vacío si Administración no los configuró. */
+  async datosTransferencia(): Promise<DatosTransferencia> {
+    return {
+      alias: (await this.settings.text('pago.alias', '')).trim() || null,
+      cbu: (await this.settings.text('pago.cbu', '')).trim() || null,
+      titular: (await this.settings.text('pago.titular', '')).trim() || null,
+      banco: (await this.settings.text('pago.banco', '')).trim() || null,
+    };
   }
 
   private async resolveCuota(inscripcionId: number, cuotaId: number | null): Promise<number> {
@@ -233,6 +264,10 @@ export class PagosService {
     const next = cuotas.find((item) => item.estado === 'PENDIENTE');
     if (!next) throw new BadRequestException('La inscripción no tiene cuotas pendientes de pago');
     return next.id;
+  }
+
+  private assertNoBecaPending(inscripcion: Inscripcion, message: string): void {
+    if (inscripcion.solicitudBeca?.estado === 'PENDIENTE') throw new ConflictException(message);
   }
 
   private assertPaymentData(input: Pick<InformPagoInput, 'importe' | 'fecha'>): void {

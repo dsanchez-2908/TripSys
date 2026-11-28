@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-query';
 import {
   approvePago,
-  gestionarFactura,
+  type FacturaEstado,
   getPago,
   getPagosDeAlumno,
   listCuotasVencidas,
@@ -15,6 +15,7 @@ import {
   type PagoFilter,
   registerManualPago,
   rejectPago,
+  uploadFacturaArchivo,
 } from '../../api/pagos';
 import { invalidateBusinessData } from '../../lib/invalidate';
 
@@ -31,7 +32,7 @@ export const pagoQueryOptions = (id: number) =>
 export const pagosDeAlumnoQueryOptions = (alumnoId: number) =>
   queryOptions({ queryKey: ['alumnos', alumnoId, 'pagos'], queryFn: () => getPagosDeAlumno(alumnoId) });
 
-export const facturasQueryOptions = (estado?: 'PENDIENTE' | 'GESTIONADA') =>
+export const facturasQueryOptions = (estado?: FacturaEstado) =>
   queryOptions({
     queryKey: ['facturas', estado ?? 'todas'],
     queryFn: () => listFacturas(estado),
@@ -67,11 +68,18 @@ export function useRegisterManualPago() {
   });
 }
 
-export function useGestionarFactura() {
+export function useUploadFactura() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, observacion }: { id: number; observacion: string | null }) =>
-      gestionarFactura(id, observacion),
+    mutationFn: ({
+      id,
+      archivo,
+      observacion,
+    }: {
+      id: number;
+      archivo: File;
+      observacion: string | null;
+    }) => uploadFacturaArchivo(id, { archivo, observacion }),
     onSuccess: () => invalidateBusinessData(queryClient),
   });
 }

@@ -22,6 +22,7 @@ import { ArancelForm } from '../propuestas/ArancelForm';
 import { ARANCEL_TIPO_LABELS, arancelTotal } from '../propuestas/propuestas.rules';
 import { ActivoChip } from '../status/StatusChips';
 import { ClaseDialog } from './ClaseDialog';
+import { ClaseVirtualLinks } from './ClaseVirtualLinks';
 import {
   clasesQueryOptions,
   edicionArancelQueryOptions,
@@ -67,6 +68,20 @@ export function CronogramaTab({ edicion, canEdit }: { edicion: Edicion; canEdit:
       : []),
     { field: 'tema', headerName: 'Tema', flex: 1, minWidth: 160, valueGetter: (value: string | null) => value ?? '—' },
     { field: 'lugar', headerName: 'Lugar', width: 150, valueGetter: (value: string | null) => value ?? '—' },
+    {
+      field: 'esVirtual',
+      headerName: 'Virtual',
+      width: 300,
+      valueGetter: (_value, row) =>
+        row.esVirtual ? `Virtual ${row.linkProfesor ?? ''} ${row.linkAlumnos ?? ''}` : '—',
+      renderCell: ({ row }) => (
+        <ClaseVirtualLinks
+          esVirtual={row.esVirtual}
+          linkProfesor={row.linkProfesor}
+          linkAlumnos={row.linkAlumnos}
+        />
+      ),
+    },
   ];
 
   const rowActions = editable
@@ -136,6 +151,8 @@ export function CronogramaTab({ edicion, canEdit }: { edicion: Edicion; canEdit:
           }
         >
           <DataTable
+            density="standard"
+            rowHeight={56}
             rows={ordered}
             columns={columns}
             rowActions={rowActions}

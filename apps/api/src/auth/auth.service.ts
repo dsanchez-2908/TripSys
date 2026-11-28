@@ -1,12 +1,14 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Clock } from '../common/clock.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { CurrentUser } from '../users/current-user.js';
 import { UsersRepository, type UserRecord } from '../users/users.repository.js';
 import { PasswordHasher } from './password-hasher.js';
 import { PasswordPolicyService } from './password-policy.service.js';
+import { BLOCK_REASON_PROVISIONAL_EXPIRED, isProvisionalExpired } from './provisional-password.js';
 import { TokenService } from './token-service.js';
 
+export const PROVISIONAL_EXPIRED_CODE = 'CLAVE_PROVISORIA_VENCIDA';
 const GENERIC_LOGIN_ERROR = 'Usuario o clave incorrectos';
 
 export type LoginResult = { token: string; user: CurrentUser };
@@ -24,13 +26,27 @@ export class AuthService {
 
   async login(username: string, password: string): Promise<LoginResult> {
     const credentials = await this.users.findCredentialsByUsername(username);
+    const now = this.clock.now();
+    if (credentials?.active && isProvisionalExpired(credentials.mustChangePassword, credentials.provisionalDeadline, now)) {
+      await this.users.blockForExpiredPassword(credentials.id);
+      credentials.active = false;
+      credentials.blockReason = BLOCK_REASON_PROVISIONAL_EXPIRED;
+    }
     if (!credentials || !credentials.active) {
       // Se hashea igual para no revelar por tiempo si el usuario existe.
       await this.hasher.hash(password);
+      // Solo quien conoce la clave provisoria sabe que el bloqueo fue por el plazo.
+      if (credentials?.blockReason === BLOCK_REASON_PROVISIONAL_EXPIRED && (await this.hasher.verify(password, credentials.password))) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          error: 'Forbidden',
+          code: PROVISIONAL_EXPIRED_CODE,
+          message: 'Tu clave provisoria venció y el usuario fue bloqueado. Pedile a Administración que lo habilite.',
+        });
+      }
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
     }
 
-    const now = this.clock.now();
     if (credentials.lockedUntil && credentials.lockedUntil > now) {
       throw new HttpException(
         'El usuario está bloqueado temporalmente por intentos fallidos. Probá más tarde.',
@@ -57,7 +73,7 @@ export class AuthService {
       throw new BadRequestException('La clave nueva debe ser distinta de la actual');
     }
     await this.policy.assertValid(newPassword);
-    await this.users.setPassword(user.id, await this.hasher.hash(newPassword), false);
+    await this.users.setPassword(user.id, await this.hasher.hash(newPassword), false, null);
   }
 
   private async registerFailure(user: UserRecord, now: Date): Promise<void> {

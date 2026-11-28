@@ -43,7 +43,7 @@ const createSchema = z.object({
   nombre: z.string().trim().min(1).max(100),
   apellido: z.string().trim().min(1).max(100),
   dni: dniSchema,
-  email: nullableText(200).pipe(z.email().nullable()).default(null),
+  email: z.email('Ingresá un email válido: ahí se envía la clave provisoria').max(200),
 });
 
 const contactFields = {
@@ -80,9 +80,27 @@ const perfilSchema = z.object({
 
 const novedadSchema = z.object({ texto: z.string().trim().min(1).max(4000) });
 const resetSchema = z.object({ provisionalPassword: z.string().min(1) });
+const optionalFilterText = z.string().trim().max(100).optional();
+const booleanQuery = z.enum(['true', 'false']).transform((value) => value === 'true');
 const listQuerySchema = z.object({
   search: z.string().trim().optional(),
   estado: z.enum(['ACTIVO', 'INACTIVO']).optional(),
+  nombre: optionalFilterText,
+  apellido: optionalFilterText,
+  dni: optionalFilterText,
+  email: optionalFilterText,
+  usuario: optionalFilterText,
+  telefono: optionalFilterText,
+  localidad: optionalFilterText,
+  provincia: optionalFilterText,
+  pais: optionalFilterText,
+  nacionalidad: optionalFilterText,
+  genero: optionalFilterText,
+  perfilCompleto: booleanQuery.optional(),
+  altaDesde: z.iso.date().optional(),
+  altaHasta: z.iso.date().optional(),
+  propuestaId: z.coerce.number().int().positive().optional(),
+  edicionId: z.coerce.number().int().positive().optional(),
 });
 
 @Controller('alumnos')
@@ -92,7 +110,7 @@ export class AlumnosController {
   @Roles('ADMINISTRADOR', 'SUPERVISOR', 'CONTADURIA')
   @Get()
   list(@Query(new ZodValidationPipe(listQuerySchema)) query: z.infer<typeof listQuerySchema>): Promise<Alumno[]> {
-    return this.alumnos.list({ search: query.search || undefined, estado: query.estado });
+    return this.alumnos.list(Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '' && value !== undefined)));
   }
 
   @Roles('ADMINISTRADOR', 'SUPERVISOR', 'CONTADURIA')

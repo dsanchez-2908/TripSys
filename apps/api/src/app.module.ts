@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module.js';
+import { RecoveryModule } from './recovery/recovery.module.js';
+import { BecasModule } from './becas/becas.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { ClockModule } from './common/clock.js';
 import { validateEnv } from './config/env.schema.js';
@@ -32,6 +34,8 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
     FilesModule,
     UsersModule,
     AuthModule,
+    RecoveryModule,
+    BecasModule,
     ProfesoresModule,
     AlumnosModule,
     CatalogosModule,

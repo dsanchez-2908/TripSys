@@ -16,6 +16,8 @@ export type Propuesta = {
   modoInscripcion: ModoInscripcion;
   requiereAsistencia: boolean;
   requisitos: string | null;
+  /** Condiciones para pedir una beca; vacío = la propuesta no ofrece becas. */
+  requisitosBeca: string | null;
   activa: boolean;
   cantidadComponentes: number;
   createdAt: string;
@@ -31,6 +33,7 @@ export type PropuestaInput = {
   modoInscripcion: ModoInscripcion;
   requiereAsistencia: boolean;
   requisitos: string | null;
+  requisitosBeca: string | null;
   activa: boolean;
 };
 

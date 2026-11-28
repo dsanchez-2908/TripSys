@@ -5,6 +5,7 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
+import Switch from '@mui/material/Switch';
 import TextField, { type TextFieldProps } from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { AnyFieldApi } from '@tanstack/react-form';
@@ -135,6 +136,32 @@ export function FormSelectField({
           </MenuItem>
         ))}
       </Select>
+      {(error ?? helperText) && <FormHelperText>{error ?? helperText}</FormHelperText>}
+    </FormControl>
+  );
+}
+
+/** Interruptor (on/off) enlazado a un `form.Field` booleano. */
+export function FormSwitchField({
+  field,
+  label,
+  helperText,
+  disabled,
+}: Omit<FieldProps, 'required'>) {
+  const error = fieldErrorOf(field);
+
+  return (
+    <FormControl error={Boolean(error)} disabled={disabled}>
+      <FormControlLabel
+        label={label}
+        control={
+          <Switch
+            checked={Boolean(field.state.value)}
+            onBlur={field.handleBlur}
+            onChange={(event) => field.handleChange(event.target.checked)}
+          />
+        }
+      />
       {(error ?? helperText) && <FormHelperText>{error ?? helperText}</FormHelperText>}
     </FormControl>
   );

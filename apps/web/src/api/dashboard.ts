@@ -1,6 +1,9 @@
 import { apiFetch } from './http';
 import type { Cuota, Inscripcion, Pago } from './portal-alumno';
 import type { ClaseContext, ProfesorEdicion, ProximaClase } from './portal-profesor';
+import type { ProfesorPendiente } from './asistencia';
+import type { SolicitudBeca } from './becas';
+import type { ListaEsperaPropuesta } from './lista-espera';
 
 export type EdicionResumen = {
   id: number;
@@ -48,6 +51,35 @@ export type CuotaVencida = {
 
 type PagosPendientes = { total: number; ultimos: Pago[] };
 
+/** Top 8 de profesores; el detalle completo sale de `/asistencia/pendientes`. */
+export type AsistenciaPendienteResumen = {
+  totalClases: number;
+  totalProfesores: number;
+  profesores: ProfesorPendiente[];
+};
+
+export type BecasPendientes = { total: number; ultimas: SolicitudBeca[] };
+
+export type ListaEsperaResumen = { totalAlumnos: number; propuestas: ListaEsperaPropuesta[] };
+
+/** Estructuralmente igual a `ClaseAlumno` del portal del alumno (sin link del profesor). */
+export type ProximaClaseAlumno = {
+  id: number;
+  edicionId: number;
+  edicion: string;
+  propuesta: string;
+  numero: number;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  tema: string | null;
+  lugar: string | null;
+  profesor: string;
+  componente: string | null;
+  esVirtual: boolean;
+  linkAlumnos: string | null;
+};
+
 export type DashboardAdmin = {
   role: 'ADMINISTRADOR';
   alumnosActivos: number;
@@ -55,6 +87,9 @@ export type DashboardAdmin = {
   pagosPendientesValidar: PagosPendientes;
   edicionesConCupo: EdicionResumen[];
   edicionesConCupoTotal: number;
+  asistenciaPendiente: AsistenciaPendienteResumen;
+  becasPendientes: BecasPendientes;
+  listaEspera: ListaEsperaResumen;
 };
 
 export type DashboardSupervisor = {
@@ -77,6 +112,9 @@ export type DashboardSupervisor = {
     faltas: number;
     porcentajeAsistencia: number | null;
   }[];
+  asistenciaPendiente: AsistenciaPendienteResumen;
+  becasPendientes: BecasPendientes;
+  listaEspera: ListaEsperaResumen;
 };
 
 export type DashboardContaduria = {
@@ -97,20 +135,7 @@ export type DashboardAlumno = {
   role: 'ALUMNO';
   misPropuestas: Inscripcion[];
   pagosPendientes: (Cuota & { propuesta: string; edicion: string })[];
-  proximasClases: {
-    id: number;
-    edicionId: number;
-    edicion: string;
-    propuesta: string;
-    numero: number;
-    fecha: string;
-    horaInicio: string;
-    horaFin: string;
-    tema: string | null;
-    lugar: string | null;
-    profesor: string;
-    componente: string | null;
-  }[];
+  proximasClases: ProximaClaseAlumno[];
   faltas: number;
   perfilCompleto: boolean;
 };

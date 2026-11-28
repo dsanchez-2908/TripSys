@@ -7,7 +7,7 @@ import type { Inscripcion } from '../../api/inscripciones';
 import { DataTable, type DataTableFit } from '../../components/data-table/DataTable';
 import type { RowAction } from '../../components/data-table/row-actions';
 import { formatDate } from '../../lib/format';
-import { InscripcionEstadoChip } from '../status/StatusChips';
+import { InscripcionEstadoChip, SOLICITUD_BECA_LABELS, SolicitudBecaEstadoChip } from '../status/StatusChips';
 
 type InscripcionesTableProps = {
   inscripciones: Inscripcion[];
@@ -73,6 +73,14 @@ export function InscripcionesTable({
       renderCell: ({ row }) => <InscripcionEstadoChip estado={row.estado} />,
     },
     { field: 'beca', headerName: 'Beca', width: 150, valueGetter: (value: string | null) => value ?? '—' },
+    {
+      field: 'solicitudBeca',
+      headerName: 'Solicitud de beca',
+      width: 190,
+      valueGetter: (_value, row) => (row.solicitudBeca ? SOLICITUD_BECA_LABELS[row.solicitudBeca.estado] : '—'),
+      renderCell: ({ row }) =>
+        row.solicitudBeca ? <SolicitudBecaEstadoChip estado={row.solicitudBeca.estado} /> : <span>—</span>,
+    },
   ];
 
   const rowActions = (inscripcion: Inscripcion): RowAction[] => [

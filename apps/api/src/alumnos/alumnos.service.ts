@@ -68,15 +68,17 @@ export class AlumnosService {
         password: input.password,
         mustChangePassword: input.mustChangePassword,
       });
-      return this.repository.create({
+      const alumnoId = await this.repository.create({
         userId,
         nombre: input.nombre,
         apellido: input.apellido,
         dni: input.dni,
         email: input.email,
       });
+      return { alumnoId, userId };
     });
-    return this.get(id);
+    if (input.mustChangePassword) await this.users.notifyProvisional(id.userId, input.password, 'ALTA');
+    return this.get(id.alumnoId);
   }
 
   async update(id: number, patch: AlumnoPatch): Promise<Alumno> {

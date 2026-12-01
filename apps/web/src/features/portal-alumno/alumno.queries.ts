@@ -1,5 +1,6 @@
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  createConsulta,
   enroll,
   getDatosTransferencia,
   getLegajo,
@@ -7,6 +8,7 @@ import {
   getPropuesta,
   informarPago,
   listCondicionesFiscales,
+  listConsultas,
   listMediosPago,
   listMisAsistencias,
   listMisClases,
@@ -36,6 +38,11 @@ export const propuestaQueryOptions = (edicionId: number) =>
   queryOptions({
     queryKey: ['alumno', 'propuestas', edicionId],
     queryFn: () => getPropuesta(edicionId),
+  });
+export const consultasQueryOptions = (edicionId: number) =>
+  queryOptions({
+    queryKey: ['alumno', 'propuestas', edicionId, 'consultas'],
+    queryFn: () => listConsultas(edicionId),
   });
 export const misInscripcionesQueryOptions = queryOptions({
   queryKey: ['alumno', 'inscripciones'],
@@ -118,6 +125,14 @@ export function useSolicitarBeca() {
         ? solicitarBecaDeInscripcion(target.inscripcionId, descripcion)
         : solicitarBeca(target.edicionId, descripcion),
     onSuccess: () => invalidatePortal(queryClient),
+  });
+}
+
+export function useCreateConsulta(edicionId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (pregunta: string) => createConsulta(edicionId, pregunta),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: consultasQueryOptions(edicionId).queryKey }),
   });
 }
 

@@ -108,7 +108,10 @@ export type ArancelResumen = {
   importeCuota: number;
 };
 
+export type ConsultasModo = 'DESHABILITADAS' | 'PUBLICAS' | 'PRIVADAS';
+
 export type PropuestaDisponible = {
+  consultas: ConsultasModo;
   edicionId: number;
   edicion: string;
   propuestaId: number;
@@ -247,6 +250,31 @@ export const listPropuestas = () => apiFetch<PropuestaDisponible[]>('/autogestio
 
 export const getPropuesta = (edicionId: number) =>
   apiFetch<DetallePropuesta>(`/autogestion/propuestas/${edicionId}`);
+
+export type ConsultaEstado = 'PENDIENTE' | 'RESPONDIDA' | 'DESCARTADA';
+
+/** `autor` («Nombre I.») viene solo en las consultas de otros alumnos. */
+export type ConsultaAlumno = {
+  id: number;
+  pregunta: string;
+  estado: ConsultaEstado;
+  respuesta: string | null;
+  esMia: boolean;
+  autor: string | null;
+  createdAt: string;
+  respondidaAt: string | null;
+};
+
+export type ConsultasPropuesta = { modo: ConsultasModo; consultas: ConsultaAlumno[] };
+
+export const listConsultas = (edicionId: number) =>
+  apiFetch<ConsultasPropuesta>(`/autogestion/propuestas/${edicionId}/consultas`);
+
+export const createConsulta = (edicionId: number, pregunta: string) =>
+  apiFetch<ConsultaAlumno>(`/autogestion/propuestas/${edicionId}/consultas`, {
+    method: 'POST',
+    body: { pregunta },
+  });
 
 export const enroll = (edicionId: number) =>
   apiFetch<Inscripcion>('/autogestion/inscripciones', { method: 'POST', body: { edicionId } });

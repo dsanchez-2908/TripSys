@@ -62,6 +62,14 @@ const SETTING_META: Record<string, SettingMeta> = {
     label: 'Plazo de la clave provisoria (horas)',
     help: 'Horas que tiene un usuario nuevo, o con la clave restablecida, para ingresar y elegir su clave definitiva. Vencido el plazo se bloquea (0 = sin plazo).',
   },
+  'consulta.emailsResponsables': {
+    label: 'Emails que reciben las consultas de alumnos',
+    help: 'Emails separados por coma que reciben un aviso cuando un alumno hace una consulta sobre una propuesta. Vacío = lo reciben Administración y Supervisión activos.',
+  },
+  'consulta.maxPendientesPorAlumno': {
+    label: 'Máximo de consultas sin responder por alumno',
+    help: 'Cantidad de consultas sin responder que un alumno puede tener por edición. 0 = sin límite.',
+  },
 };
 
 export const settingMetaOf = (setting: Setting): SettingMeta | null => SETTING_META[setting.key] ?? null;

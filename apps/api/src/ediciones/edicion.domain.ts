@@ -34,12 +34,12 @@ export function assertEdicionDates(input: {
   fin: string;
   inscripcionDesde: string;
   inscripcionHasta: string;
-  cupoMaximo: number;
+  cupoMaximo: number | null;
 }): void {
   const problems: string[] = [];
   if (input.fin < input.inicio) problems.push('La fecha de fin no puede ser anterior a la de inicio');
   if (input.inscripcionHasta < input.inscripcionDesde) problems.push('El cierre de inscripción no puede ser anterior a su apertura');
   if (input.inscripcionDesde > input.fin) problems.push('La inscripción debe abrir antes de que termine la edición');
-  if (input.cupoMaximo < 0) problems.push('El cupo no puede ser negativo');
+  if (input.cupoMaximo !== null && input.cupoMaximo < 0) problems.push('El cupo no puede ser negativo');
   if (problems.length > 0) throw new BadRequestException(problems);
 }

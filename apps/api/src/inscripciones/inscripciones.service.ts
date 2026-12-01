@@ -51,7 +51,7 @@ export type ListaEsperaPropuesta = {
   propuestaId: number;
   propuesta: string;
   totalEnEspera: number;
-  ediciones: { edicionId: number; edicion: string; estado: string; inicio: string; cupoMaximo: number; ocupados: number; enEspera: number }[];
+  ediciones: { edicionId: number; edicion: string; estado: string; inicio: string; cupoMaximo: number | null; ocupados: number; enEspera: number }[];
 };
 
 export type ListaEsperaContacto = {

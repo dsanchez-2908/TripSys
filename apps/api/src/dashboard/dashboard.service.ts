@@ -3,6 +3,7 @@ import { AlumnosService } from '../alumnos/alumnos.service.js';
 import { AsistenciaService } from '../asistencia/asistencia.service.js';
 import { AutogestionService } from '../autogestion/autogestion.service.js';
 import { BecasService } from '../becas/becas.service.js';
+import { ConsultasService } from '../consultas/consultas.service.js';
 import { Clock, todayInArgentina } from '../common/clock.js';
 import { EdicionesService } from '../ediciones/ediciones.service.js';
 import { InscripcionesService } from '../inscripciones/inscripciones.service.js';
@@ -20,6 +21,7 @@ export class DashboardService {
     private readonly asistencia: AsistenciaService,
     private readonly autogestion: AutogestionService,
     private readonly becas: BecasService,
+    private readonly consultas: ConsultasService,
     private readonly clock: Clock,
   ) {}
 
@@ -40,7 +42,7 @@ export class DashboardService {
 
   private async admin() {
     const pendientes = await this.pagos.list({ estado: 'PENDIENTE' });
-    const abiertas = (await this.ediciones.list({ estado: 'ABIERTA' })).filter((edicion) => edicion.disponibles > 0);
+    const abiertas = (await this.ediciones.list({ estado: 'ABIERTA' })).filter((edicion) => edicion.disponibles === null || edicion.disponibles > 0);
     return {
       role: 'ADMINISTRADOR' as const,
       alumnosActivos: (await this.alumnos.list({ estado: 'ACTIVO' })).length,
@@ -57,7 +59,9 @@ export class DashboardService {
     const asistencia = await this.asistencia.pendientes();
     const becas = await this.becas.list({ estado: 'PENDIENTE' });
     const espera = await this.inscripciones.listaEsperaResumen();
+    const consultas = await this.consultas.list({ estado: 'PENDIENTE' });
     return {
+      consultasPendientes: { total: consultas.length, ultimas: consultas.slice(0, 5) },
       asistenciaPendiente: {
         totalClases: asistencia.totalClases,
         totalProfesores: asistencia.profesores.length,
@@ -81,7 +85,8 @@ export class DashboardService {
         propuesta: edicion.propuesta,
         cupoMaximo: edicion.cupoMaximo,
         ocupados: edicion.ocupados,
-        porcentaje: edicion.cupoMaximo === 0 ? 0 : Math.round((edicion.ocupados / edicion.cupoMaximo) * 100),
+        // Sin cupo máximo no hay porcentaje de ocupación.
+        porcentaje: edicion.cupoMaximo === null ? null : edicion.cupoMaximo === 0 ? 0 : Math.round((edicion.ocupados / edicion.cupoMaximo) * 100),
       })),
       listasEspera: activas.filter((edicion) => edicion.enEspera > 0).map((edicion) => ({
         edicionId: edicion.id,

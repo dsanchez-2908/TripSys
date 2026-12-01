@@ -1,5 +1,6 @@
 import { Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { CONSULTA_MODOS } from '../consultas/consulta.domain.js';
 import { Roles } from '../auth/decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { ARANCEL_TIPOS } from './arancel.domain.js';
@@ -25,6 +26,7 @@ const propuestaBase = {
   requiereAsistencia: z.boolean(),
   requisitos: nullableText(4000),
   requisitosBeca: nullableText(4000),
+  consultas: z.enum(CONSULTA_MODOS),
   activa: z.boolean(),
 };
 
@@ -33,6 +35,7 @@ const createSchema = z.object({
   descripcion: propuestaBase.descripcion.default(null),
   requisitos: propuestaBase.requisitos.default(null),
   requisitosBeca: propuestaBase.requisitosBeca.default(null),
+  consultas: propuestaBase.consultas.default('DESHABILITADAS'),
   modoInscripcion: propuestaBase.modoInscripcion.default('CERRADA'),
   requiereAsistencia: propuestaBase.requiereAsistencia.default(true),
   activa: propuestaBase.activa.default(true),

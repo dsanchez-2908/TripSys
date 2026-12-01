@@ -12,7 +12,9 @@ import { PageActions } from '../../components/layout/PageActions';
 import { SectionCard } from '../../components/SectionCard';
 import { StatCard } from '../../components/StatCard';
 import { TabsView } from '../../components/TabsView';
+import { cupoText, disponiblesText, ocupacionText } from '../../lib/cupo';
 import { formatDate } from '../../lib/format';
+import { edicionConsultasLabel } from '../propuestas/propuestas.rules';
 import { EdicionAsistenciaPanel } from '../asistencia/EdicionAsistenciaPanel';
 import { ClasesAsistenciaPanel } from '../asistencia/ClasesAsistenciaPanel';
 import { LinkButton } from '../../components/LinkButton';
@@ -106,16 +108,27 @@ export function EdicionDetailPage({ id }: { id: number }) {
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
           <StatCard
             label="Lugares ocupados"
-            value={`${edicion.ocupados} / ${edicion.cupoMaximo}`}
+            value={ocupacionText(edicion.ocupados, edicion.cupoMaximo)}
             icon={Users}
             caption="Pendientes de pago y confirmados"
           />
-          <StatCard label="Disponibles" value={edicion.disponibles} icon={Armchair} caption="Lugares libres" />
+          <StatCard
+            label="Disponibles"
+            value={disponiblesText(edicion.disponibles)}
+            icon={Armchair}
+            caption={edicion.disponibles === null ? 'Sin límite de lugares' : 'Lugares libres'}
+          />
           <StatCard
             label="En espera"
             value={edicion.enEspera}
             icon={Clock}
-            caption={edicion.listaEspera ? 'Admite lista de espera' : 'Sin lista de espera'}
+            caption={
+              edicion.cupoMaximo === null
+                ? 'Sin límite: no hay lista de espera'
+                : edicion.listaEspera
+                  ? 'Admite lista de espera'
+                  : 'Sin lista de espera'
+            }
           />
         </Box>
 
@@ -143,8 +156,9 @@ export function EdicionDetailPage({ id }: { id: number }) {
                       { label: 'Inicio', value: formatDate(edicion.inicio) },
                       { label: 'Fin', value: formatDate(edicion.fin) },
                       { label: 'Modalidad', value: edicion.modalidad },
-                      { label: 'Cupo máximo', value: edicion.cupoMaximo },
-                      { label: 'Lista de espera', value: edicion.listaEspera ? 'Sí' : 'No' },
+                      { label: 'Cupo máximo', value: cupoText(edicion.cupoMaximo) },
+                      { label: 'Lista de espera', value: edicion.cupoMaximo === null ? 'No aplica (sin límite)' : edicion.listaEspera ? 'Sí' : 'No' },
+                      { label: 'Consultas de los alumnos', value: edicionConsultasLabel(edicion.consultas) },
                       { label: 'Modo de inscripción', value: flexible ? 'Flexible (por componentes)' : 'Cerrada' },
                       {
                         label: 'Ventana de inscripción',
@@ -166,7 +180,7 @@ export function EdicionDetailPage({ id }: { id: number }) {
             { value: 'componentes', label: 'Componentes ofrecidos', hidden: !detalle || !flexible, render: () => <OfertasTab edicion={edicion} canEdit={canManage} /> },
             { value: 'cronograma', label: 'Cronograma', hidden: !detalle, render: () => <CronogramaTab edicion={edicion} canEdit={canManage} /> },
             { value: 'inscriptos', label: 'Inscriptos', render: () => <InscriptosTab edicionId={id} espera={false} /> },
-            { value: 'espera', label: 'Lista de espera', render: () => <InscriptosTab edicionId={id} espera /> },
+            { value: 'espera', label: 'Lista de espera', render: () => <InscriptosTab edicionId={id} espera sinLimite={edicion.cupoMaximo === null} /> },
             {
               value: 'asistencia',
               label: 'Asistencia',

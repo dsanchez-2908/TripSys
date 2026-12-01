@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import { useRouter } from '@tanstack/react-router';
 import { Children, type MouseEvent, type ReactNode } from 'react';
 import { EmptyState, Section } from '../../components/Section';
+import { SIN_LIMITE } from '../../lib/cupo';
 import { formatLongToday, greetingFor } from '../../lib/format';
 
 /** Navegación por ruta como texto: las pantallas del back-office las construye otro módulo. */
@@ -162,8 +163,15 @@ export function ListSection({ title, empty, isEmpty, seeAll, children }: ListSec
   );
 }
 
-/** Barra de ocupación de cupo (ocupados sobre cupo máximo). */
-export function OccupancyBar({ ocupados, cupo }: { ocupados: number; cupo: number }) {
+/** Barra de ocupación de cupo (ocupados sobre cupo máximo); sin cupo (`null`) no hay barra. */
+export function OccupancyBar({ ocupados, cupo }: { ocupados: number; cupo: number | null }) {
+  if (cupo === null) {
+    return (
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', textAlign: 'right' }}>
+        {ocupados} ocupados · {SIN_LIMITE}
+      </Typography>
+    );
+  }
   const value = cupo === 0 ? 0 : Math.min(100, Math.round((ocupados / cupo) * 100));
   return (
     <Box sx={{ minWidth: 120 }}>

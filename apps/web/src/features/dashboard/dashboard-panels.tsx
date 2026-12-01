@@ -1,6 +1,7 @@
 import type {
   AsistenciaPendienteResumen,
   BecasPendientes,
+  ConsultasPendientes,
   ListaEsperaResumen,
 } from '../../api/dashboard';
 import { StateChip } from '../../components/StateChip';
@@ -62,6 +63,27 @@ export function BecasPendientesPanel({ data, base }: { data: BecasPendientes; ba
           key={solicitud.id}
           title={solicitud.alumno}
           subtitle={`${solicitud.propuesta} · ${solicitud.edicion} · ${formatDate(solicitud.createdAt)}`}
+          end={<StateChip tone="warning" label="Pendiente" pulse />}
+        />
+      ))}
+    </ListSection>
+  );
+}
+
+/** Consultas de alumnos por responder (total y las últimas). */
+export function ConsultasPendientesPanel({ data, base }: { data: ConsultasPendientes; base: Base }) {
+  return (
+    <ListSection
+      title={`Consultas por responder${data.total > 0 ? ` (${data.total})` : ''}`}
+      empty="No hay consultas pendientes de respuesta."
+      isEmpty={data.total === 0}
+      seeAll={{ to: `${base}/consultas`, label: 'Responder' }}
+    >
+      {data.ultimas.map((consulta) => (
+        <ListRow
+          key={consulta.id}
+          title={consulta.alumno}
+          subtitle={`${consulta.propuesta} · ${consulta.edicion} · ${formatDate(consulta.createdAt)}`}
           end={<StateChip tone="warning" label="Pendiente" pulse />}
         />
       ))}

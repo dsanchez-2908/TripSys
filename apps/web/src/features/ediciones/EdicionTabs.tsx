@@ -320,7 +320,16 @@ export function EdicionArancelTab({ edicion, canEdit }: { edicion: Edicion; canE
 }
 
 /** Inscriptos (sin lista de espera) o la lista de espera ordenada de la edición. */
-export function InscriptosTab({ edicionId, espera }: { edicionId: number; espera: boolean }) {
+export function InscriptosTab({
+  edicionId,
+  espera,
+  sinLimite = false,
+}: {
+  edicionId: number;
+  espera: boolean;
+  /** Edición sin cupo máximo: nunca genera lista de espera. */
+  sinLimite?: boolean;
+}) {
   const { data } = useSuspenseQuery(inscripcionesQueryOptions({ edicionId }));
   const [openId, setOpenId] = useState<number | null>(null);
   const rows = espera
@@ -331,7 +340,13 @@ export function InscriptosTab({ edicionId, espera }: { edicionId: number; espera
     <>
       <SectionCard
         title={espera ? `Lista de espera (${rows.length})` : `Inscriptos (${rows.length})`}
-        description={espera ? 'En orden de llegada: al liberarse un lugar pasa el primero de la lista.' : undefined}
+        description={
+          espera
+            ? sinLimite
+              ? 'La edición no tiene límite de lugares (Sin límite): no genera lista de espera.'
+              : 'En orden de llegada: al liberarse un lugar pasa el primero de la lista.'
+            : undefined
+        }
       >
         <InscripcionesTable
           inscripciones={rows}

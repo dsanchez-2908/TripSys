@@ -3,6 +3,7 @@ import Box from '@mui/material/Box';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { pendingSolicitudesBecaQueryOptions } from '../../features/becas/becas.queries';
+import { consultasPendientesTotalQueryOptions } from '../../features/consultas/consultas.queries';
 import { pendingAccessRequestsQueryOptions } from '../../features/solicitudes-acceso/solicitudes-acceso.queries';
 import type { NavBadgeKind } from './navigation';
 
@@ -18,6 +19,12 @@ function usePendingCount(kind: NavBadgeKind): number {
     enabled: kind === 'becas',
     staleTime: 60_000,
   });
+  const consultas = useQuery({
+    ...consultasPendientesTotalQueryOptions,
+    enabled: kind === 'consultas',
+    staleTime: 60_000,
+  });
+  if (kind === 'consultas') return consultas.data?.total ?? 0;
   return (kind === 'solicitudes-acceso' ? access.data : becas.data)?.length ?? 0;
 }
 

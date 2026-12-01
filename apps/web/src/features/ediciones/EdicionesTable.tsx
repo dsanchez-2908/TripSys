@@ -8,6 +8,7 @@ import type { Role } from '../../api/me';
 import { DataTable } from '../../components/data-table/DataTable';
 import type { RowAction } from '../../components/data-table/row-actions';
 import { FilterSelect } from '../../components/FilterSelect';
+import { disponiblesText, ocupacionText } from '../../lib/cupo';
 import { formatDate } from '../../lib/format';
 import { detailTo } from '../session/backoffice';
 import { EDICION_LABELS, EdicionEstadoChip } from '../status/StatusChips';
@@ -61,10 +62,17 @@ export function EdicionesTable({ ediciones, role, hidePropuesta = false, fit = '
     {
       field: 'cupoMaximo',
       headerName: 'Cupo',
-      width: 110,
-      valueGetter: (_value, row) => `${row.ocupados} / ${row.cupoMaximo}`,
+      width: 150,
+      valueGetter: (_value, row) => ocupacionText(row.ocupados, row.cupoMaximo),
     },
-    { field: 'disponibles', headerName: 'Libres', width: 90, align: 'right', headerAlign: 'right' },
+    {
+      field: 'disponibles',
+      headerName: 'Libres',
+      width: 100,
+      align: 'right',
+      headerAlign: 'right',
+      valueGetter: (_value, row) => disponiblesText(row.disponibles),
+    },
     { field: 'enEspera', headerName: 'En espera', width: 100, align: 'right', headerAlign: 'right' },
     {
       field: 'inscripcionHasta',

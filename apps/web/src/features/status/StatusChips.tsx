@@ -6,6 +6,7 @@ import type { SolicitudBecaEstado } from '../../api/inscripciones';
 import type { EdicionEstado } from '../../api/ediciones';
 import type { PagoEstado } from '../../api/pagos';
 import type { AlumnoEstado } from '../../api/alumnos';
+import type { ConsultaEstado } from '../../api/consultas';
 
 type ChipDef = { tone: Tone; label: string };
 
@@ -55,6 +56,12 @@ const SOLICITUD_BECA: Record<SolicitudBecaEstado, ChipDef> = {
   CANCELADA: { tone: 'neutral', label: 'Beca cancelada' },
 };
 
+const CONSULTA: Record<ConsultaEstado, ChipDef> = {
+  PENDIENTE: { tone: 'warning', label: 'Pendiente' },
+  RESPONDIDA: { tone: 'success', label: 'Respondida' },
+  DESCARTADA: { tone: 'neutral', label: 'Descartada' },
+};
+
 const FACTURA: Record<FacturaEstadoFiltro, ChipDef> = {
   SIN_SOLICITUD: { tone: 'neutral', label: 'Sin solicitud' },
   PENDIENTE: { tone: 'warning', label: 'Pendiente' },
@@ -80,6 +87,11 @@ export const EDICION_LABELS = labelsOf(EDICION);
 export const PAGO_LABELS = labelsOf(PAGO);
 export const SOLICITUD_BECA_LABELS = labelsOf(SOLICITUD_BECA);
 export const FACTURA_LABELS = labelsOf(FACTURA);
+export const CONSULTA_LABELS = labelsOf(CONSULTA);
+
+export function ConsultaEstadoChip({ estado }: { estado: ConsultaEstado }) {
+  return <StateChip {...CONSULTA[estado]} pulse={estado === 'PENDIENTE'} />;
+}
 
 export function SolicitudBecaEstadoChip({ estado }: { estado: SolicitudBecaEstado }) {
   return <StateChip {...SOLICITUD_BECA[estado]} pulse={estado === 'PENDIENTE'} />;

@@ -69,6 +69,32 @@ describe('inscripciones: cupo, lista de espera y confirmación (e2e)', () => {
     expect(cuotasPromovida.body).toHaveLength(1);
   });
 
+  it('el cupo máximo es opcional: sin cupo no hay límite ni lista de espera, y quitar el cupo libera a quienes esperan', async () => {
+    const { id: propuestaId } = await createPropuesta(admin);
+    const libre = await createEdicionAbierta(admin, t, propuestaId, { cupo: null });
+    const edicionLibre = (await admin.get(`/api/ediciones/${libre.id}`).expect(200)).body;
+    expect(edicionLibre).toMatchObject({ cupoMaximo: null, disponibles: null, enEspera: 0 });
+
+    const alumnos = await aluminos(4);
+    for (const alumnoId of alumnos) expect((await enroll(alumnoId, libre.id).expect(201)).body.estado).toBe('CONFIRMADA');
+    expect((await admin.get(`/api/ediciones/${libre.id}`)).body).toMatchObject({ ocupados: 4, enEspera: 0, disponibles: null });
+
+    const alumno = await t.sessionFor('alumno');
+    const disponibles = (await alumno.get('/api/autogestion/propuestas').expect(200)).body as { edicionId: number; cupo: string }[];
+    expect(disponibles.find((item) => item.edicionId === libre.id)?.cupo).toBe('DISPONIBLE');
+    expect((await (await t.sessionFor('supervisor')).get('/api/dashboard').expect(200)).body.ocupacion.find((item: { edicionId: number }) => item.edicionId === libre.id).porcentaje).toBeNull();
+
+    // Una edición con cupo fijo y gente esperando se libera al quitar el límite.
+    const limitada = await createEdicionAbierta(admin, t, propuestaId, { cupo: 1 });
+    const [a, b] = await aluminos(2);
+    await enroll(a!, limitada.id).expect(201);
+    const enEspera = (await enroll(b!, limitada.id).expect(201)).body;
+    expect(enEspera.estado).toBe('LISTA_ESPERA');
+    await admin.patch(`/api/ediciones/${limitada.id}`).send({ cupoMaximo: null }).expect(200);
+    expect((await admin.get(`/api/inscripciones/${enEspera.id}`)).body.estado).toBe('CONFIRMADA');
+    await admin.patch(`/api/ediciones/${limitada.id}`).send({ cupoMaximo: -1 }).expect(400);
+  });
+
   it('agrupa las ediciones con alumnos en espera por propuesta y expone sus contactos', async () => {
     const { id: propuestaId } = await createPropuesta(admin);
     const uno = await createEdicionAbierta(admin, t, propuestaId, { cupo: 1 });

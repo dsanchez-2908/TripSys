@@ -1,6 +1,7 @@
 import { Banknote, CalendarRange, ClipboardList, Users } from 'lucide-react';
 import { StatCard } from '../../components/StatCard';
 import { StateChip } from '../../components/StateChip';
+import { lugaresLibresText } from '../../lib/cupo';
 import { formatDate, formatMoney } from '../../lib/format';
 import { INSCRIPCION_BADGES } from '../portal-alumno/portal-alumno.rules';
 import { useMe } from '../session/session.queries';
@@ -19,6 +20,7 @@ import { useDashboard } from './dashboard.queries';
 import {
   AsistenciaPendientePanel,
   BecasPendientesPanel,
+  ConsultasPendientesPanel,
   ListaEsperaPanel,
 } from './dashboard-panels';
 
@@ -108,7 +110,7 @@ export function AdminDashboard() {
           <ListRow
             key={edicion.id}
             title={edicion.propuesta}
-            subtitle={`${edicion.nombre} · ${formatDate(edicion.inicio)} al ${formatDate(edicion.fin)} · ${edicion.disponibles} lugares libres`}
+            subtitle={`${edicion.nombre} · ${formatDate(edicion.inicio)} al ${formatDate(edicion.fin)} · ${lugaresLibresText(edicion.disponibles)}`}
             end={<OccupancyBar ocupados={edicion.ocupados} cupo={edicion.cupoMaximo} />}
           />
         ))}
@@ -116,9 +118,12 @@ export function AdminDashboard() {
 
       <TwoColumns>
         <BecasPendientesPanel data={data.becasPendientes} base="/admin" />
-        <AsistenciaPendientePanel data={data.asistenciaPendiente} base="/admin" />
+        <ConsultasPendientesPanel data={data.consultasPendientes} base="/admin" />
       </TwoColumns>
-      <ListaEsperaPanel data={data.listaEspera} base="/admin" />
+      <TwoColumns>
+        <AsistenciaPendientePanel data={data.asistenciaPendiente} base="/admin" />
+        <ListaEsperaPanel data={data.listaEspera} base="/admin" />
+      </TwoColumns>
     </DashboardPage>
   );
 }

@@ -21,6 +21,7 @@ const registerSchema = z.object({
   email: z.email().max(200),
 });
 const enrollSchema = z.object({ edicionId: z.number().int().positive() });
+const consultaSchema = z.object({ pregunta: z.string().trim().min(5, 'Escribí tu consulta').max(2000) });
 const becaSchema = z.object({ descripcion: z.string().trim().min(5, 'Contanos por qué pedís la beca').max(2000) });
 const becaEdicionSchema = becaSchema.extend({ edicionId: z.number().int().positive() });
 const selectSchema = z.object({ ofertaId: z.number().int().positive() });
@@ -64,6 +65,20 @@ export class AutogestionController {
   @Get('autogestion/propuestas/:edicionId')
   detalle(@CurrentUser() user: CurrentUserData, @Param('edicionId', ParseIntPipe) edicionId: number): Promise<DetalleDisponible> {
     return this.autogestion.detalle(user, edicionId);
+  }
+
+  @Get('autogestion/propuestas/:edicionId/consultas')
+  consultas(@CurrentUser() user: CurrentUserData, @Param('edicionId', ParseIntPipe) edicionId: number): ReturnType<AutogestionService['consultasDe']> {
+    return this.autogestion.consultasDe(user, edicionId);
+  }
+
+  @Post('autogestion/propuestas/:edicionId/consultas')
+  consultar(
+    @CurrentUser() user: CurrentUserData,
+    @Param('edicionId', ParseIntPipe) edicionId: number,
+    @Body(new ZodValidationPipe(consultaSchema)) body: z.infer<typeof consultaSchema>,
+  ): ReturnType<AutogestionService['consultar']> {
+    return this.autogestion.consultar(user, edicionId, body.pregunta);
   }
 
   @Post('autogestion/inscripciones')

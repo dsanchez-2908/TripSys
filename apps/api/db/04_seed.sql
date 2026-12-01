@@ -53,6 +53,8 @@ INSERT INTO TD_PARAMETROS (dsClave, dsValor, dsTipo, dsGrupo, dsDescripcion) VAL
   ('clave.horasPlazoProvisoria', '24', 'NUMERO', 'SEGURIDAD', 'Horas que tiene un usuario nuevo (o con clave restablecida) para ingresar y elegir su clave definitiva; vencido el plazo se bloquea (0 = sin plazo)'),
   ('clave.minutosVencimientoRecuperacion', '60', 'NUMERO', 'SEGURIDAD', 'Minutos de validez del enlace de recuperación de clave'),
   ('beca.emailsEvaluadores', '', 'TEXTO', 'INSCRIPCIONES', 'Emails que reciben las solicitudes de beca (separados por coma). Vacío = usuarios Administrador y Supervisor'),
+  ('consulta.emailsResponsables', '', 'TEXTO', 'INSCRIPCIONES', 'Emails que reciben las consultas de los alumnos sobre una propuesta (separados por coma). Vacío = usuarios Administrador y Supervisor'),
+  ('consulta.maxPendientesPorAlumno', '3', 'NUMERO', 'INSCRIPCIONES', 'Consultas sin responder que un alumno puede tener a la vez en una misma edición (0 = sin límite)'),
   ('pago.toleranciaDias', '5', 'NUMERO', 'PAGOS', 'Días de gracia para pagar una cuota vencida antes de deshabilitar la cursada'),
   ('cupo.reservaDias', '3', 'NUMERO', 'INSCRIPCIONES', 'Días que se reserva un lugar a la espera del pago (0 = sin vencimiento)'),
   ('archivos.tamanoMaximoMB', '10', 'NUMERO', 'ARCHIVOS', 'Tamaño máximo de un comprobante'),

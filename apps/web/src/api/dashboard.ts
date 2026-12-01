@@ -3,6 +3,7 @@ import type { Cuota, Inscripcion, Pago } from './portal-alumno';
 import type { ClaseContext, ProfesorEdicion, ProximaClase } from './portal-profesor';
 import type { ProfesorPendiente } from './asistencia';
 import type { SolicitudBeca } from './becas';
+import type { Consulta } from './consultas';
 import type { ListaEsperaPropuesta } from './lista-espera';
 
 export type EdicionResumen = {
@@ -14,10 +15,11 @@ export type EdicionResumen = {
   inicio: string;
   fin: string;
   modalidad: string;
-  cupoMaximo: number;
+  /** `null` = sin límite. */
+  cupoMaximo: number | null;
   estado: string;
   ocupados: number;
-  disponibles: number;
+  disponibles: number | null;
   enEspera: number;
 };
 
@@ -60,6 +62,8 @@ export type AsistenciaPendienteResumen = {
 
 export type BecasPendientes = { total: number; ultimas: SolicitudBeca[] };
 
+export type ConsultasPendientes = { total: number; ultimas: Consulta[] };
+
 export type ListaEsperaResumen = { totalAlumnos: number; propuestas: ListaEsperaPropuesta[] };
 
 /** Estructuralmente igual a `ClaseAlumno` del portal del alumno (sin link del profesor). */
@@ -89,6 +93,7 @@ export type DashboardAdmin = {
   edicionesConCupoTotal: number;
   asistenciaPendiente: AsistenciaPendienteResumen;
   becasPendientes: BecasPendientes;
+  consultasPendientes: ConsultasPendientes;
   listaEspera: ListaEsperaResumen;
 };
 
@@ -98,9 +103,10 @@ export type DashboardSupervisor = {
     edicionId: number;
     edicion: string;
     propuesta: string;
-    cupoMaximo: number;
+    /** `null` = sin límite (sin porcentaje). */
+    cupoMaximo: number | null;
     ocupados: number;
-    porcentaje: number;
+    porcentaje: number | null;
   }[];
   listasEspera: { edicionId: number; edicion: string; propuesta: string; enEspera: number }[];
   asistencia: {
@@ -114,6 +120,7 @@ export type DashboardSupervisor = {
   }[];
   asistenciaPendiente: AsistenciaPendienteResumen;
   becasPendientes: BecasPendientes;
+  consultasPendientes: ConsultasPendientes;
   listaEspera: ListaEsperaResumen;
 };
 

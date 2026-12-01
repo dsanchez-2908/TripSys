@@ -3,6 +3,9 @@ import type {
   ArancelResumen,
   BecaAplicaA,
   ComponenteEstado,
+  ConsultaAlumno,
+  ConsultaEstado,
+  ConsultasModo,
   CuotaCondicion,
   InscripcionEstado,
   MedioPago,
@@ -174,4 +177,38 @@ export function cursadaMotivo(
   return hayCuotaVencida
     ? 'Tenés una cuota vencida: regularizá el pago para recuperar el acceso a la cursada.'
     : 'La cursada está deshabilitada. Consultá con Administración.';
+}
+
+export const CONSULTAS_AVISO: Record<ConsultasModo, string | null> = {
+  DESHABILITADAS: null,
+  PUBLICAS:
+    'Las consultas de esta propuesta son públicas: todos los alumnos pueden ver tu pregunta y su respuesta.',
+  PRIVADAS: 'Las consultas de esta propuesta son privadas: solo vos ves tu pregunta y la respuesta.',
+};
+
+export const CONSULTAS_VACIO: Record<ConsultasModo, string> = {
+  DESHABILITADAS: 'Todavía no hiciste ninguna consulta.',
+  PUBLICAS: 'Todavía no hay consultas. ¡Sé la primera persona en preguntar!',
+  PRIVADAS: 'Todavía no hiciste ninguna consulta.',
+};
+
+const CONSULTA_BADGES: Record<ConsultaEstado, Badge> = {
+  PENDIENTE: { label: 'Pendiente de respuesta', tone: 'warning' },
+  RESPONDIDA: { label: 'Respondida', tone: 'success' },
+  DESCARTADA: { label: 'No publicada', tone: 'neutral' },
+};
+
+/** Solo las consultas propias muestran estado: las de otros alumnos llegan siempre respondidas. */
+export function consultaBadge(consulta: Pick<ConsultaAlumno, 'estado' | 'esMia'>): Badge | null {
+  return consulta.esMia ? CONSULTA_BADGES[consulta.estado] : null;
+}
+
+/** Se pregunta solo si la propuesta lo habilita; con consultas deshabilitadas queda el historial propio. */
+export function puedeConsultar(modo: ConsultasModo): boolean {
+  return modo !== 'DESHABILITADAS';
+}
+
+/** Con el modo deshabilitado la sección solo aparece si el alumno tiene consultas propias. */
+export function mostrarConsultas(modo: ConsultasModo, cantidad: number): boolean {
+  return puedeConsultar(modo) || cantidad > 0;
 }

@@ -190,7 +190,7 @@ CREATE TABLE IF NOT EXISTS TD_EDICIONES (
   feInicio DATE NOT NULL,
   feFin DATE NOT NULL,
   cdModalidad INT NOT NULL,
-  nuCupoMaximo INT NOT NULL,
+  nuCupoMaximo INT NULL,
   snListaEspera TINYINT(1) NOT NULL DEFAULT 1,
   feInscripcionDesde DATE NOT NULL,
   feInscripcionHasta DATE NOT NULL,
@@ -492,4 +492,27 @@ CALL SP_AGREGAR_COLUMNA('TD_PROPUESTAS', 'dsRequisitosBeca', 'TEXT NULL');
 CALL SP_AGREGAR_COLUMNA('TD_EDICIONES', 'dsRequisitosBeca', 'TEXT NULL');
 -- Importe original de la cuota cuando una beca la descontó.
 CALL SP_AGREGAR_COLUMNA('TD_CUOTAS', 'nuImporteOriginal', 'DECIMAL(12,2) NULL');
+-- Cupo máximo de la edición opcional: NULL = sin límite de lugares.
+ALTER TABLE TD_EDICIONES MODIFY COLUMN nuCupoMaximo INT NULL;
+-- Consultas de los alumnos sobre una propuesta: DESHABILITADAS | PUBLICAS | PRIVADAS (la edición, si lo define, prevalece).
+CALL SP_AGREGAR_COLUMNA('TD_PROPUESTAS', 'dsConsultas', 'VARCHAR(15) NOT NULL DEFAULT ''DESHABILITADAS''');
+CALL SP_AGREGAR_COLUMNA('TD_EDICIONES', 'dsConsultas', 'VARCHAR(15) NULL');
+
+CREATE TABLE IF NOT EXISTS TD_CONSULTAS (
+  cdConsulta INT AUTO_INCREMENT PRIMARY KEY,
+  cdEdicion INT NOT NULL,
+  cdAlumno INT NOT NULL,
+  dsPregunta TEXT NOT NULL,
+  dsEstado VARCHAR(12) NOT NULL DEFAULT 'PENDIENTE',
+  dsRespuesta TEXT NULL,
+  cdUsuarioResponde INT NULL,
+  feRespuesta DATETIME NULL,
+  feAlta DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT CK_CONSULTAS_ESTADO CHECK (dsEstado IN ('PENDIENTE','RESPONDIDA','DESCARTADA')),
+  CONSTRAINT FK_CONSULTAS_EDICION FOREIGN KEY (cdEdicion) REFERENCES TD_EDICIONES (cdEdicion),
+  CONSTRAINT FK_CONSULTAS_ALUMNO FOREIGN KEY (cdAlumno) REFERENCES TD_ALUMNOS (cdAlumno),
+  CONSTRAINT FK_CONSULTAS_USUARIO FOREIGN KEY (cdUsuarioResponde) REFERENCES TD_USUARIOS (cdUsuario),
+  KEY IX_CONSULTAS_EDICION (cdEdicion, dsEstado),
+  KEY IX_CONSULTAS_ESTADO (dsEstado)
+);
 -- GO

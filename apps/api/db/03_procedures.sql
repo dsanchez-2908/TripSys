@@ -20,14 +20,16 @@ CREATE PROCEDURE SP_ASIGNAR_LUGAR(
 )
 BEGIN
   DECLARE vCupo INT DEFAULT NULL;
+  DECLARE vExiste INT DEFAULT 0;
   DECLARE vOcupados INT DEFAULT 0;
   DECLARE vEnEspera INT DEFAULT 0;
   DECLARE vEstado VARCHAR(15);
   DECLARE vOrden INT DEFAULT NULL;
   DECLARE vId INT;
 
-  SELECT nuCupoMaximo INTO vCupo FROM TD_EDICIONES WHERE cdEdicion = pCdEdicion FOR UPDATE;
-  IF vCupo IS NULL THEN
+  -- Cupo NULL = edición sin límite de lugares.
+  SELECT COUNT(*), MAX(nuCupoMaximo) INTO vExiste, vCupo FROM TD_EDICIONES WHERE cdEdicion = pCdEdicion FOR UPDATE;
+  IF vExiste = 0 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'EDICION_INEXISTENTE';
   END IF;
 
@@ -42,7 +44,7 @@ BEGIN
   SELECT COUNT(*) INTO vEnEspera FROM TD_INSCRIPCIONES
    WHERE cdEdicion = pCdEdicion AND dsEstado = 'LISTA_ESPERA';
 
-  IF vOcupados < vCupo AND vEnEspera = 0 THEN
+  IF (vCupo IS NULL OR vOcupados < vCupo) AND vEnEspera = 0 THEN
     SET vEstado = IF(pConfirmaDirecto = 1, 'CONFIRMADA', 'PENDIENTE_PAGO');
   ELSEIF pPermiteEspera = 1 THEN
     SET vEstado = 'LISTA_ESPERA';
@@ -72,15 +74,17 @@ DROP PROCEDURE IF EXISTS SP_PROMOVER_LISTA_ESPERA;
 CREATE PROCEDURE SP_PROMOVER_LISTA_ESPERA(IN pCdEdicion INT, IN pReservaVence DATETIME)
 BEGIN
   DECLARE vCupo INT DEFAULT NULL;
+  DECLARE vExiste INT DEFAULT 0;
   DECLARE vOcupados INT DEFAULT 0;
   DECLARE vId INT DEFAULT NULL;
 
-  SELECT nuCupoMaximo INTO vCupo FROM TD_EDICIONES WHERE cdEdicion = pCdEdicion FOR UPDATE;
-  IF vCupo IS NOT NULL THEN
+  SELECT COUNT(*), MAX(nuCupoMaximo) INTO vExiste, vCupo FROM TD_EDICIONES WHERE cdEdicion = pCdEdicion FOR UPDATE;
+  IF vExiste > 0 THEN
     SELECT COUNT(*) INTO vOcupados FROM TD_INSCRIPCIONES
      WHERE cdEdicion = pCdEdicion AND dsEstado IN ('PENDIENTE_PAGO', 'CONFIRMADA');
 
-    IF vOcupados < vCupo THEN
+    -- Sin cupo máximo (NULL) siempre hay lugar.
+    IF vCupo IS NULL OR vOcupados < vCupo THEN
       SELECT cdInscripcion INTO vId FROM TD_INSCRIPCIONES
        WHERE cdEdicion = pCdEdicion AND dsEstado = 'LISTA_ESPERA'
        ORDER BY nuOrdenEspera, cdInscripcion LIMIT 1;

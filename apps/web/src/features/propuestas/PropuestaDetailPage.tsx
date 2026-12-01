@@ -26,7 +26,7 @@ import {
   propuestaQueryOptions,
   useSavePropuestaArancel,
 } from './propuestas.queries';
-import { canManagePropuestas, MODO_LABELS } from './propuestas.rules';
+import { canManagePropuestas, CONSULTAS_HELP, CONSULTAS_LABELS, MODO_LABELS } from './propuestas.rules';
 
 function ArancelTab({ propuestaId, nombre, canEdit }: { propuestaId: number; nombre: string; canEdit: boolean }) {
   const { data: arancel } = useSuspenseQuery(propuestaArancelQueryOptions(propuestaId));
@@ -143,6 +143,11 @@ export function PropuestaDetailPage({ id }: { id: number }) {
                       { label: 'Modo de inscripción', value: MODO_LABELS[propuesta.modoInscripcion] },
                       { label: 'Asistencia', value: propuesta.requiereAsistencia ? 'Requiere tomar asistencia' : 'No requiere asistencia' },
                       { label: 'Componentes', value: propuesta.cantidadComponentes },
+                      {
+                        label: 'Consultas de los alumnos',
+                        value: `${CONSULTAS_LABELS[propuesta.consultas]} · ${CONSULTAS_HELP[propuesta.consultas]}`,
+                        wide: true,
+                      },
                       { label: 'Descripción', value: propuesta.descripcion, wide: true },
                       { label: 'Requisitos', value: propuesta.requisitos, wide: true },
                       { label: 'Requisitos de beca', value: propuesta.requisitosBeca ?? 'No ofrece becas', wide: true },

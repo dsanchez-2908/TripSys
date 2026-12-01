@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Hourglass,
   LifeBuoy,
+  MessageCircleQuestion,
   Presentation,
   Receipt,
   Settings,
@@ -22,7 +23,7 @@ import type { NavItem } from './navigation';
  * Menú del back-office (ADMINISTRADOR, SUPERVISOR y CONTADURIA). Cada rol tiene su bloque: la misma
  * pantalla se publica bajo el portal de cada rol (`/admin/...`, `/supervisor/...`, `/contaduria/...`).
  * Para sumar un ítem, agregarlo al bloque del rol con su `section` ('Gestión', 'Finanzas', 'Sistema').
- * `badge` muestra el contador de pendientes (solicitudes de acceso, solicitudes de beca).
+ * `badge` muestra el contador de pendientes (solicitudes de acceso, solicitudes de beca, consultas).
  */
 export const BACKOFFICE_NAV: NavItem[] = [
   // ADMINISTRADOR
@@ -33,6 +34,7 @@ export const BACKOFFICE_NAV: NavItem[] = [
   { to: '/admin/inscripciones', label: 'Inscripciones', icon: ClipboardList, roles: ['ADMINISTRADOR'], section: 'Gestión' },
   { to: '/admin/lista-espera', label: 'Lista de espera', icon: Hourglass, roles: ['ADMINISTRADOR'], section: 'Gestión' },
   { to: '/admin/becas', label: 'Solicitudes de beca', icon: BadgePercent, roles: ['ADMINISTRADOR'], section: 'Gestión', badge: 'becas' },
+  { to: '/admin/consultas', label: 'Consultas', icon: MessageCircleQuestion, roles: ['ADMINISTRADOR'], section: 'Gestión', badge: 'consultas' },
   { to: '/admin/asistencia', label: 'Asistencia', icon: ClipboardCheck, roles: ['ADMINISTRADOR'], section: 'Gestión' },
   { to: '/admin/asistencia-pendiente', label: 'Control de asistencia', icon: ClipboardX, roles: ['ADMINISTRADOR'], section: 'Gestión' },
   { to: '/admin/pagos', label: 'Pagos', icon: Wallet, roles: ['ADMINISTRADOR'], section: 'Finanzas' },
@@ -51,6 +53,7 @@ export const BACKOFFICE_NAV: NavItem[] = [
   { to: '/supervisor/inscripciones', label: 'Inscripciones', icon: ClipboardList, roles: ['SUPERVISOR'], section: 'Gestión' },
   { to: '/supervisor/lista-espera', label: 'Lista de espera', icon: Hourglass, roles: ['SUPERVISOR'], section: 'Gestión' },
   { to: '/supervisor/becas', label: 'Solicitudes de beca', icon: BadgePercent, roles: ['SUPERVISOR'], section: 'Gestión', badge: 'becas' },
+  { to: '/supervisor/consultas', label: 'Consultas', icon: MessageCircleQuestion, roles: ['SUPERVISOR'], section: 'Gestión', badge: 'consultas' },
   { to: '/supervisor/asistencia', label: 'Asistencia', icon: ClipboardCheck, roles: ['SUPERVISOR'], section: 'Gestión' },
   { to: '/supervisor/asistencia-pendiente', label: 'Control de asistencia', icon: ClipboardX, roles: ['SUPERVISOR'], section: 'Gestión' },
   { to: '/supervisor/pagos', label: 'Pagos', icon: Wallet, roles: ['SUPERVISOR'], section: 'Finanzas' },

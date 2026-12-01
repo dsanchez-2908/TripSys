@@ -7,6 +7,7 @@ import { EXIT_ANIMATION_MS } from '../../components/ConfirmDialog';
 import { FormAutocompleteField } from '../../components/form/FormAutocompleteField';
 import { FormSelectField } from '../../components/form/FormFields';
 import { FormModal } from '../../components/FormModal';
+import { lugaresLibresText } from '../../lib/cupo';
 import { formatDate } from '../../lib/format';
 import { toId } from '../../lib/forms';
 import { alumnosQueryOptions } from '../alumnos/alumnos.queries';
@@ -67,7 +68,7 @@ function Body({ alumnoId, edicionId, open, onClose }: Props & { open: boolean; o
     .filter((edicion) => edicion.estado === 'ABIERTA' || edicion.id === edicionId)
     .map((edicion) => ({
       value: String(edicion.id),
-      label: `${edicion.propuesta} · ${edicion.nombre} (${edicion.disponibles} lugares libres, ${formatDate(edicion.inscripcionHasta)} cierre)`,
+      label: `${edicion.propuesta} · ${edicion.nombre} (${lugaresLibresText(edicion.disponibles)}, ${formatDate(edicion.inscripcionHasta)} cierre)`,
     }));
 
   return (

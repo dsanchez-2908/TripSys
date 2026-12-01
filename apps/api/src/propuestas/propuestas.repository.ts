@@ -1,3 +1,4 @@
+import type { ConsultaModo } from '../consultas/consulta.domain.js';
 import type { Arancel } from './arancel.domain.js';
 
 export type ModoInscripcion = 'CERRADA' | 'FLEXIBLE';
@@ -18,6 +19,8 @@ export type Propuesta = {
   requisitos: string | null;
   /** Condiciones para pedir una beca; vacío = la propuesta no ofrece becas. */
   requisitosBeca: string | null;
+  /** Si los alumnos pueden consultar y quién ve las preguntas y respuestas. */
+  consultas: ConsultaModo;
   activa: boolean;
   cantidadComponentes: number;
   createdAt: string;
@@ -34,6 +37,7 @@ export type PropuestaInput = {
   requiereAsistencia: boolean;
   requisitos: string | null;
   requisitosBeca: string | null;
+  consultas: ConsultaModo;
   activa: boolean;
 };
 

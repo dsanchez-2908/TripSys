@@ -28,7 +28,7 @@ export type NavItem = {
   badge?: NavBadgeKind;
 };
 
-export type NavBadgeKind = 'solicitudes-acceso' | 'becas';
+export type NavBadgeKind = 'solicitudes-acceso' | 'becas' | 'consultas';
 
 export const NAV_ITEMS: NavItem[] = [...DASHBOARD_NAV, ...BACKOFFICE_NAV, ...PORTALS_NAV];
 

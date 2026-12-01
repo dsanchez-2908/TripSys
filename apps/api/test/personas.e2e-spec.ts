@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import ExcelJS from 'exceljs';
 import { type TestApp, createTestApp } from './support/test-app.js';
 
 describe('profesores y alumnos (e2e)', () => {
@@ -115,6 +116,40 @@ describe('profesores y alumnos (e2e)', () => {
     const alumno = await t.sessionFor('alumno');
     await alumno.get(`/api/alumnos/${id}`).expect(403);
     await alumno.get('/api/alumnos').expect(403);
+  });
+
+  it('Administración y Supervisión exportan los alumnos a Excel con los mismos filtros del listado', async () => {
+    const admin = await t.sessionFor('admin');
+    const readSheet = async (session: Awaited<ReturnType<typeof t.sessionFor>>, query: string) => {
+      const response = await session
+        .get(`/api/alumnos/export${query}`)
+        .buffer(true)
+        .parse((res, callback) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(response.headers['content-type']).toContain('spreadsheetml.sheet');
+      expect(response.headers['content-disposition']).toContain('alumnos.xlsx');
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(response.body as ArrayBuffer);
+      const sheet = workbook.getWorksheet('Alumnos')!;
+      return sheet.getSheetValues().slice(1) as unknown as string[][];
+    };
+
+    const filtered = await readSheet(admin, '?dni=40111222');
+    expect(filtered[0]!.slice(1, 5)).toEqual(['Apellido', 'Nombre', 'DNI', 'Email']);
+    expect(filtered).toHaveLength(2);
+    expect(filtered[1]!.slice(1, 5)).toEqual(['Ríos', 'Tomás', '40111222', 'tomas@escuelatip.test']);
+
+    const all = await readSheet(await t.sessionFor('supervisor'), '');
+    expect(all.length).toBeGreaterThan(2);
+    expect(await readSheet(admin, '?dni=00000000')).toHaveLength(1);
+
+    await (await t.sessionFor('contaduria')).get('/api/alumnos/export').expect(403);
+    await (await t.sessionFor('alumno')).get('/api/alumnos/export').expect(403);
+    await t.anonymous().get('/api/alumnos/export').expect(401);
   });
 
   it('la búsqueda avanzada de alumnos y profesores combina filtros por propiedad', async () => {

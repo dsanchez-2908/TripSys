@@ -1,3 +1,4 @@
+import type { ConsultaModo } from '../consultas/consulta.domain.js';
 import type { EdicionEstado } from './edicion.domain.js';
 import type { ModoInscripcion } from '../propuestas/propuestas.repository.js';
 
@@ -13,16 +14,20 @@ export type Edicion = {
   fin: string;
   modalidadId: number;
   modalidad: string;
-  cupoMaximo: number;
+  /** `null` = sin límite de lugares. */
+  cupoMaximo: number | null;
   listaEspera: boolean;
   inscripcionDesde: string;
   inscripcionHasta: string;
   requisitos: string | null;
   /** Condiciones para pedir una beca en esta edición (si está vacío rige el de la propuesta). */
   requisitosBeca: string | null;
+  /** Consultas de los alumnos; `null` = rige la configuración de la propuesta. */
+  consultas: ConsultaModo | null;
   estado: EdicionEstado;
   ocupados: number;
-  disponibles: number;
+  /** `null` = sin límite. */
+  disponibles: number | null;
   enEspera: number;
 };
 
@@ -32,12 +37,13 @@ export type EdicionInput = {
   inicio: string;
   fin: string;
   modalidadId: number;
-  cupoMaximo: number;
+  cupoMaximo: number | null;
   listaEspera: boolean;
   inscripcionDesde: string;
   inscripcionHasta: string;
   requisitos: string | null;
   requisitosBeca: string | null;
+  consultas: ConsultaModo | null;
 };
 
 export type EdicionFilter = { propuestaId?: number; estado?: EdicionEstado; search?: string };

@@ -1,5 +1,5 @@
 import type { Role } from '../../api/me';
-import type { ArancelTipo, ModoInscripcion } from '../../api/propuestas';
+import { type ArancelTipo, CONSULTAS_MODOS, type ConsultasModo, type ModoInscripcion } from '../../api/propuestas';
 
 /** Alta/edición de propuestas, componentes y aranceles: solo Administración (Supervisión consulta). */
 export const canManagePropuestas = (role: Role): boolean => role === 'ADMINISTRADOR';
@@ -8,6 +8,30 @@ export const MODO_LABELS: Record<ModoInscripcion, string> = {
   CERRADA: 'Cerrada (propuesta completa)',
   FLEXIBLE: 'Flexible (por componentes)',
 };
+
+export const CONSULTAS_LABELS: Record<ConsultasModo, string> = {
+  DESHABILITADAS: 'Deshabilitadas',
+  PUBLICAS: 'Públicas',
+  PRIVADAS: 'Privadas',
+};
+
+export const CONSULTAS_HELP: Record<ConsultasModo, string> = {
+  DESHABILITADAS: 'Los alumnos no pueden hacer consultas.',
+  PUBLICAS: 'Cualquier alumno ve las preguntas respondidas de los demás.',
+  PRIVADAS: 'Solo ve su pregunta y la respuesta quien preguntó.',
+};
+
+/** Texto de ayuda del selector de consultas (propuesta y edición). */
+export const CONSULTAS_AYUDA = `Públicas: ${CONSULTAS_HELP.PUBLICAS.toLowerCase()} Privadas: ${CONSULTAS_HELP.PRIVADAS.toLowerCase()} Deshabilitadas: ${CONSULTAS_HELP.DESHABILITADAS.toLowerCase()}`;
+
+export const CONSULTAS_OPTIONS = CONSULTAS_MODOS.map((value) => ({
+  value,
+  label: CONSULTAS_LABELS[value],
+}));
+
+/** Modo propio de la edición; `null` rige el de la propuesta. */
+export const edicionConsultasLabel = (modo: ConsultasModo | null): string =>
+  modo === null ? 'Igual que la propuesta' : CONSULTAS_LABELS[modo];
 
 export const ARANCEL_TIPO_LABELS: Record<ArancelTipo, string> = {
   GRATUITA: 'Gratuita',

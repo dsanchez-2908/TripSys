@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ARANCEL_TIPOS, type ArancelInput, type ArancelTipo } from '../../api/propuestas';
+import { ARANCEL_TIPOS, type ArancelInput, type ArancelTipo, CONSULTAS_MODOS } from '../../api/propuestas';
 import { isDecimal, parseDecimal } from '../../lib/forms';
 
 const idString = (message: string) => z.string().regex(/^\d+$/, message);
@@ -16,6 +16,7 @@ export const propuestaSchema = z.object({
   requiereAsistencia: z.boolean(),
   requisitos: optionalText(4000),
   requisitosBeca: optionalText(4000),
+  consultas: z.enum(CONSULTAS_MODOS),
   activa: z.boolean(),
 });
 

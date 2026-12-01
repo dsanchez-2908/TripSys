@@ -1,10 +1,13 @@
 import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { BarChart } from '@mui/x-charts/BarChart';
 import { CalendarCheck, Hourglass, Percent, School } from 'lucide-react';
 import { EmptyState, Section } from '../../components/Section';
 import { StatCard } from '../../components/StatCard';
 import { StateChip } from '../../components/StateChip';
+import { cupoText, SIN_LIMITE } from '../../lib/cupo';
 import { useMe } from '../session/session.queries';
 import {
   DashLink,
@@ -19,6 +22,7 @@ import { useDashboard } from './dashboard.queries';
 import {
   AsistenciaPendientePanel,
   BecasPendientesPanel,
+  ConsultasPendientesPanel,
   ListaEsperaPanel,
 } from './dashboard-panels';
 
@@ -41,9 +45,13 @@ export function SupervisorDashboard() {
             conAsistencia.length) *
             10,
         ) / 10;
-  const ocupados = data.ocupacion.reduce((total, item) => total + item.ocupados, 0);
-  const cupos = data.ocupacion.reduce((total, item) => total + item.cupoMaximo, 0);
-  const chartHeight = 56 + 44 * data.ocupacion.length;
+  const limitadas = data.ocupacion.filter((item) => item.cupoMaximo !== null);
+  const sinLimite = data.ocupacion.length - limitadas.length;
+  const ocupados = limitadas.reduce((total, item) => total + item.ocupados, 0);
+  const cupos = limitadas.reduce((total, item) => total + (item.cupoMaximo ?? 0), 0);
+  // Sin límite no hay porcentaje: esas ediciones no entran al gráfico.
+  const grafico = data.ocupacion.filter((item) => item.porcentaje !== null);
+  const chartHeight = 56 + 44 * grafico.length;
 
   return (
     <DashboardPage>
@@ -59,7 +67,10 @@ export function SupervisorDashboard() {
           label="Ocupación general"
           value={cupos === 0 ? '—' : `${Math.round((ocupados / cupos) * 100)} %`}
           icon={Percent}
-          caption={`${ocupados} lugares ocupados de ${cupos}`}
+          caption={
+            `${ocupados} lugares ocupados de ${cupos}` +
+            (sinLimite > 0 ? ` (sin contar ${sinLimite} ${sinLimite === 1 ? 'edición' : 'ediciones'} sin límite)` : '')
+          }
         />
         <StatCard
           label="En lista de espera"
@@ -79,26 +90,39 @@ export function SupervisorDashboard() {
         {data.ocupacion.length === 0 ? (
           <EmptyState>No hay ediciones abiertas ni en curso.</EmptyState>
         ) : (
-          <Box sx={{ width: '100%', overflow: 'hidden' }}>
-            <BarChart
-              layout="horizontal"
-              height={chartHeight}
-              hideLegend
-              dataset={data.ocupacion.map((item) => ({ edicion: item.edicion, porcentaje: item.porcentaje, ocupados: item.ocupados, cupo: item.cupoMaximo }))}
-              yAxis={[{ scaleType: 'band', dataKey: 'edicion', width: 150 }]}
-              xAxis={[{ min: 0, max: 100, valueFormatter: (value: number) => `${value}%` }]}
-              series={[
-                {
-                  dataKey: 'porcentaje',
-                  color: (theme.vars ?? theme).palette.primary.main,
-                  valueFormatter: (value, context) => {
-                    const row = data.ocupacion[context.dataIndex];
-                    return `${value}% (${row.ocupados} de ${row.cupoMaximo})`;
-                  },
-                },
-              ]}
-            />
-          </Box>
+          <Stack spacing={1}>
+            {grafico.length > 0 && (
+              <Box sx={{ width: '100%', overflow: 'hidden' }}>
+                <BarChart
+                  layout="horizontal"
+                  height={chartHeight}
+                  hideLegend
+                  dataset={grafico.map((item) => ({ edicion: item.edicion, porcentaje: item.porcentaje }))}
+                  yAxis={[{ scaleType: 'band', dataKey: 'edicion', width: 150 }]}
+                  xAxis={[{ min: 0, max: 100, valueFormatter: (value: number) => `${value}%` }]}
+                  series={[
+                    {
+                      dataKey: 'porcentaje',
+                      color: (theme.vars ?? theme).palette.primary.main,
+                      valueFormatter: (value, context) => {
+                        const row = grafico[context.dataIndex];
+                        return `${value}% (${row.ocupados} de ${cupoText(row.cupoMaximo)})`;
+                      },
+                    },
+                  ]}
+                />
+              </Box>
+            )}
+            {sinLimite > 0 && (
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                {`${SIN_LIMITE}: `}
+                {data.ocupacion
+                  .filter((item) => item.cupoMaximo === null)
+                  .map((item) => `${item.edicion} (${item.ocupados} ocupados)`)
+                  .join(' · ')}
+              </Typography>
+            )}
+          </Stack>
         )}
       </Section>
 
@@ -148,9 +172,12 @@ export function SupervisorDashboard() {
 
       <TwoColumns>
         <BecasPendientesPanel data={data.becasPendientes} base="/supervisor" />
-        <AsistenciaPendientePanel data={data.asistenciaPendiente} base="/supervisor" />
+        <ConsultasPendientesPanel data={data.consultasPendientes} base="/supervisor" />
       </TwoColumns>
-      <ListaEsperaPanel data={data.listaEspera} base="/supervisor" />
+      <TwoColumns>
+        <AsistenciaPendientePanel data={data.asistenciaPendiente} base="/supervisor" />
+        <ListaEsperaPanel data={data.listaEspera} base="/supervisor" />
+      </TwoColumns>
     </DashboardPage>
   );
 }

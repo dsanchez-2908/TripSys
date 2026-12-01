@@ -135,6 +135,9 @@ export function listAlumnos(filter: AlumnoFilter = {}): Promise<Alumno[]> {
   return apiFetch<Alumno[]>(`/alumnos${buildQuery(filter)}`);
 }
 
+/** Descarga del Excel con los mismos filtros del listado (se abre como URL: la cookie viaja sola). */
+export const alumnosExportUrl = (filter: AlumnoFilter = {}) => `/api/alumnos/export${buildQuery(filter)}`;
+
 export function getAlumno(id: number): Promise<Alumno> {
   return apiFetch<Alumno>(`/alumnos/${id}`);
 }

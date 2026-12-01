@@ -15,6 +15,7 @@ import type { ListaEsperaEdicion, ListaEsperaPropuesta } from '../../api/lista-e
 import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/Section';
 import { StateChip } from '../../components/StateChip';
+import { cupoText } from '../../lib/cupo';
 import { formatDate } from '../../lib/format';
 import { detailTo } from '../session/backoffice';
 import { useMe } from '../session/session.queries';
@@ -39,7 +40,14 @@ function EdicionesTable({ propuesta }: { propuesta: ListaEsperaPropuesta }) {
       renderCell: ({ row }) => <EdicionEstadoChip estado={row.estado as EdicionEstado} />,
     },
     { field: 'inicio', headerName: 'Inicio', width: 110, valueGetter: (value: string) => formatDate(value) },
-    { field: 'cupoMaximo', headerName: 'Cupo', width: 80, align: 'right', headerAlign: 'right' },
+    {
+      field: 'cupoMaximo',
+      headerName: 'Cupo',
+      width: 110,
+      align: 'right',
+      headerAlign: 'right',
+      valueGetter: (_value, row) => cupoText(row.cupoMaximo),
+    },
     { field: 'ocupados', headerName: 'Ocupados', width: 100, align: 'right', headerAlign: 'right' },
     {
       field: 'enEspera',

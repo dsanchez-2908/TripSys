@@ -2,6 +2,7 @@ import { useForm } from '@tanstack/react-form';
 import { useQuery } from '@tanstack/react-query';
 import { createCallable } from 'react-call';
 import type { Edicion } from '../../api/ediciones';
+import type { ConsultasModo } from '../../api/propuestas';
 import { notify } from '../../components/AppSnackbar';
 import { EXIT_ANIMATION_MS } from '../../components/ConfirmDialog';
 import { FormCheckboxField, FormDateField, FormSelectField, FormTextField } from '../../components/form/FormFields';
@@ -9,6 +10,7 @@ import { FieldRow, FormModal } from '../../components/FormModal';
 import { emptyToNull, toId } from '../../lib/forms';
 import { useCatalogOptions } from '../catalogs/catalogs.queries';
 import { propuestasQueryOptions } from '../propuestas/propuestas.queries';
+import { CONSULTAS_AYUDA, CONSULTAS_OPTIONS } from '../propuestas/propuestas.rules';
 import { useCreateEdicion, useUpdateEdicion } from './ediciones.queries';
 import { edicionSchema } from './ediciones.schema';
 
@@ -28,12 +30,13 @@ function Body({ edicion, propuestaId, open, onClose }: Props & { open: boolean; 
       inicio: edicion?.inicio ?? '',
       fin: edicion?.fin ?? '',
       modalidadId: edicion ? String(edicion.modalidadId) : '',
-      cupoMaximo: edicion ? String(edicion.cupoMaximo) : '',
+      cupoMaximo: String(edicion?.cupoMaximo ?? ''),
       listaEspera: edicion?.listaEspera ?? true,
       inscripcionDesde: edicion?.inscripcionDesde ?? '',
       inscripcionHasta: edicion?.inscripcionHasta ?? '',
       requisitos: edicion?.requisitos ?? '',
       requisitosBeca: edicion?.requisitosBeca ?? '',
+      consultas: (edicion?.consultas ?? '') as '' | ConsultasModo,
     },
     validators: { onChange: edicionSchema },
     onSubmit: ({ value }) => {
@@ -43,12 +46,13 @@ function Body({ edicion, propuestaId, open, onClose }: Props & { open: boolean; 
         inicio: parsed.inicio,
         fin: parsed.fin,
         modalidadId: toId(parsed.modalidadId),
-        cupoMaximo: Number(parsed.cupoMaximo),
+        cupoMaximo: parsed.cupoMaximo === '' ? null : Number(parsed.cupoMaximo),
         listaEspera: parsed.listaEspera,
         inscripcionDesde: parsed.inscripcionDesde,
         inscripcionHasta: parsed.inscripcionHasta,
         requisitos: emptyToNull(parsed.requisitos),
         requisitosBeca: emptyToNull(parsed.requisitosBeca),
+        consultas: parsed.consultas === '' ? null : parsed.consultas,
       };
       const done = {
         onSuccess: () => {
@@ -113,7 +117,8 @@ function Body({ edicion, propuestaId, open, onClose }: Props & { open: boolean; 
             <FormTextField
               field={field}
               label="Cupo máximo"
-              required
+              placeholder="Sin límite"
+              helperText="Opcional: vacío = sin límite (no hay lista de espera)."
               slotProps={{ htmlInput: { inputMode: 'numeric' } }}
             />
           )}
@@ -139,6 +144,16 @@ function Body({ edicion, propuestaId, open, onClose }: Props & { open: boolean; 
             multiline
             rows={3}
             helperText="Si lo completás, los alumnos ven el botón “Solicitar beca” con estos requisitos. Dejalo vacío si no ofrece becas. El de la edición reemplaza al de la propuesta."
+          />
+        )}
+      </form.Field>
+      <form.Field name="consultas">
+        {(field) => (
+          <FormSelectField
+            field={field}
+            label="Consultas de los alumnos"
+            options={[{ value: '', label: 'Igual que la propuesta' }, ...CONSULTAS_OPTIONS]}
+            helperText={CONSULTAS_AYUDA}
           />
         )}
       </form.Field>

@@ -21,6 +21,7 @@ import { CurrentUser, Roles } from '../auth/decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { CurrentUser as CurrentUserData } from '../users/current-user.js';
 import type { Alumno, AlumnoPerfil, Novedad } from './alumnos.repository.js';
+import { alumnosToXlsx } from './alumnos-xlsx.js';
 import { AlumnosService } from './alumnos.service.js';
 
 const nullableText = (max: number) =>
@@ -111,6 +112,17 @@ export class AlumnosController {
   @Get()
   list(@Query(new ZodValidationPipe(listQuerySchema)) query: z.infer<typeof listQuerySchema>): Promise<Alumno[]> {
     return this.alumnos.list(Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '' && value !== undefined)));
+  }
+
+  /** Planilla Excel con los datos principales, con los mismos filtros del listado. Va antes de `:id` para no confundirse con un id. */
+  @Roles('ADMINISTRADOR', 'SUPERVISOR')
+  @Get('export')
+  async exportXlsx(@Query(new ZodValidationPipe(listQuerySchema)) query: z.infer<typeof listQuerySchema>, @Res() response: Response): Promise<void> {
+    const alumnos = await this.alumnos.list(Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '' && value !== undefined)));
+    response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    response.setHeader('Content-Disposition', 'attachment; filename="alumnos.xlsx"');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.send(await alumnosToXlsx(alumnos));
   }
 
   @Roles('ADMINISTRADOR', 'SUPERVISOR', 'CONTADURIA')

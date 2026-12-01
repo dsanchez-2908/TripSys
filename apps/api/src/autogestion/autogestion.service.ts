@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AlumnosService } from '../alumnos/alumnos.service.js';
 import { BecasService } from '../becas/becas.service.js';
+import { type ConsultaModo, effectiveConsultaModo } from '../consultas/consulta.domain.js';
+import { type ConsultaAlumnoView, type ConsultasDeEdicion, ConsultasService } from '../consultas/consultas.service.js';
 import type { SolicitudBeca } from '../becas/becas.repository.js';
 import { AuthService, type LoginResult } from '../auth/auth.service.js';
 import { Clock, todayInArgentina } from '../common/clock.js';
@@ -36,6 +38,8 @@ export type PropuestaDisponible = {
   requisitos: string | null;
   /** Condiciones para pedir una beca; `null` si la edición no ofrece becas. */
   requisitosBeca: string | null;
+  /** Si la edición recibe consultas y de qué tipo (públicas: se ven las respondidas de otros alumnos). */
+  consultas: ConsultaModo;
   arancel: Pick<ArancelRecord, 'tipo' | 'nombre' | 'importeMatricula' | 'importeUnico' | 'cantidadCuotas' | 'importeCuota'> | null;
   miInscripcion: { id: number; estado: Inscripcion['estado'] } | null;
   accion: AccionDisponible;
@@ -62,6 +66,7 @@ export class AutogestionService {
     private readonly inscripciones: InscripcionesService,
     private readonly propuestas: PropuestasService,
     private readonly becas: BecasService,
+    private readonly consultas: ConsultasService,
     private readonly clock: Clock,
   ) {}
 
@@ -123,6 +128,23 @@ export class AutogestionService {
   async solicitarBecaDeInscripcion(user: CurrentUser, inscripcionId: number, descripcion: string): Promise<SolicitudBeca> {
     await this.own(user, inscripcionId);
     return this.becas.request(user, inscripcionId, descripcion);
+  }
+
+  /** Preguntas y respuestas de la propuesta: solo para ediciones que el alumno puede ver en su portal. */
+  async consultasDe(user: CurrentUser, edicionId: number): Promise<ConsultasDeEdicion> {
+    await this.assertVisible(user, edicionId);
+    return this.consultas.forStudent(user, edicionId);
+  }
+
+  async consultar(user: CurrentUser, edicionId: number, pregunta: string): Promise<ConsultaAlumnoView> {
+    await this.assertVisible(user, edicionId);
+    return this.consultas.ask(user, edicionId, pregunta);
+  }
+
+  private async assertVisible(user: CurrentUser, edicionId: number): Promise<void> {
+    if (!(await this.disponibles(user)).some((item) => item.edicionId === edicionId)) {
+      throw new NotFoundException('La edición no está disponible para inscripción');
+    }
   }
 
   misBecas(user: CurrentUser): Promise<SolicitudBeca[]> {
@@ -197,7 +219,7 @@ function toOfertaPublica(oferta: Oferta): OfertaPublica {
 }
 
 function hasSeat(edicion: Pick<Edicion, 'disponibles' | 'enEspera'>): boolean {
-  return edicion.disponibles > 0 && edicion.enEspera === 0;
+  return (edicion.disponibles === null || edicion.disponibles > 0) && edicion.enEspera === 0;
 }
 
 function toDisponible(edicion: Edicion, propuesta: Propuesta, arancel: ArancelRecord | null, mine: Inscripcion | null): PropuestaDisponible {
@@ -236,6 +258,7 @@ function toDisponible(edicion: Edicion, propuesta: Propuesta, arancel: ArancelRe
           importeCuota: arancel.importeCuota,
         }
       : null,
+    consultas: effectiveConsultaModo(edicion.consultas, propuesta.consultas),
     miInscripcion: mine ? { id: mine.id, estado: mine.estado } : null,
     accion,
   };

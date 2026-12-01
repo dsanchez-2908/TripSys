@@ -2,6 +2,9 @@ import { ApiError, apiFetch } from './http';
 
 export type ModoInscripcion = 'CERRADA' | 'FLEXIBLE';
 
+export const CONSULTAS_MODOS = ['DESHABILITADAS', 'PUBLICAS', 'PRIVADAS'] as const;
+export type ConsultasModo = (typeof CONSULTAS_MODOS)[number];
+
 export type Propuesta = {
   id: number;
   codigo: string;
@@ -18,6 +21,8 @@ export type Propuesta = {
   requisitos: string | null;
   /** Requisitos de beca: vacío = la propuesta no ofrece becas (salvo que la edición los defina). */
   requisitosBeca: string | null;
+  /** Consultas de los alumnos sobre la propuesta. */
+  consultas: ConsultasModo;
   activa: boolean;
   cantidadComponentes: number;
   createdAt: string;
@@ -34,6 +39,7 @@ export type PropuestaInput = {
   requiereAsistencia: boolean;
   requisitos: string | null;
   requisitosBeca: string | null;
+  consultas: ConsultasModo;
   activa: boolean;
 };
 

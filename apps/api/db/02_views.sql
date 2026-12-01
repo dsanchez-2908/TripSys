@@ -12,11 +12,13 @@ FROM TD_ALUMNOS a;
 -- GO
 
 -- Cupo por edición: ocupan lugar las inscripciones con reserva vigente o confirmadas.
+-- Cupo máximo NULL = sin límite (cupo y disponibles NULL).
 CREATE OR REPLACE VIEW VW_EDICIONES_CUPO AS
 SELECT e.cdEdicion,
        e.nuCupoMaximo,
        CAST(COALESCE(SUM(i.dsEstado IN ('PENDIENTE_PAGO','CONFIRMADA')), 0) AS SIGNED) AS nuOcupados,
-       CAST(GREATEST(e.nuCupoMaximo - COALESCE(SUM(i.dsEstado IN ('PENDIENTE_PAGO','CONFIRMADA')), 0), 0) AS SIGNED) AS nuDisponibles,
+       CAST(CASE WHEN e.nuCupoMaximo IS NULL THEN NULL
+                 ELSE GREATEST(e.nuCupoMaximo - COALESCE(SUM(i.dsEstado IN ('PENDIENTE_PAGO','CONFIRMADA')), 0), 0) END AS SIGNED) AS nuDisponibles,
        CAST(COALESCE(SUM(i.dsEstado = 'LISTA_ESPERA'), 0) AS SIGNED) AS nuEnEspera
 FROM TD_EDICIONES e
 LEFT JOIN TD_INSCRIPCIONES i ON i.cdEdicion = e.cdEdicion

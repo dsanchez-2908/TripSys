@@ -154,6 +154,7 @@ function toEdicionColumns(input: Partial<EdicionInput>): Record<string, unknown>
   if (input.inscripcionHasta !== undefined) columns.feInscripcionHasta = input.inscripcionHasta;
   if (input.requisitos !== undefined) columns.dsRequisitos = input.requisitos;
   if (input.requisitosBeca !== undefined) columns.dsRequisitosBeca = input.requisitosBeca;
+  if (input.consultas !== undefined) columns.dsConsultas = input.consultas;
   return columns;
 }
 
@@ -199,15 +200,16 @@ function toEdicion(row: Row): Edicion {
     fin: row.feFin as string,
     modalidadId: row.cdModalidad as number,
     modalidad: row.dsModalidad as string,
-    cupoMaximo: row.nuCupoMaximo as number,
+    cupoMaximo: (row.nuCupoMaximo as number | null) ?? null,
     listaEspera: row.snListaEspera === 1,
     inscripcionDesde: row.feInscripcionDesde as string,
     inscripcionHasta: row.feInscripcionHasta as string,
     requisitos: row.dsRequisitos as string | null,
     requisitosBeca: (row.dsRequisitosBeca as string | null) ?? null,
+    consultas: (row.dsConsultas as Edicion['consultas']) ?? null,
     estado: row.dsEstado as EdicionEstado,
     ocupados: Number(row.nuOcupados),
-    disponibles: Number(row.nuDisponibles),
+    disponibles: row.nuDisponibles === null || row.nuDisponibles === undefined ? null : Number(row.nuDisponibles),
     enEspera: Number(row.nuEnEspera),
   };
 }

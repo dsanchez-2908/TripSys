@@ -19,6 +19,7 @@ import { formatHours } from '../../lib/schedule';
 import { misInscripcionesQueryOptions, propuestaQueryOptions } from './alumno.queries';
 import { BecaAviso, BecaChip } from './BecaEstado';
 import { SolicitarBecaDialog, useSolicitarBecaFlow } from './beca-flow';
+import { ConsultasSection } from './ConsultasSection';
 import { CupoChip } from './CupoChip';
 import { EnrolledDialog, useEnrollFlow } from './enroll-flow';
 import { AccionButton, Fact } from './PropuestasPage';
@@ -211,6 +212,7 @@ export function PropuestaDetalle({ edicionId }: { edicionId: number }) {
           </TableContainer>
         )}
       </Section>
+      <ConsultasSection edicionId={edicionId} modo={propuesta.consultas} />
       <EnrolledDialog />
       <SolicitarBecaDialog />
     </Stack>

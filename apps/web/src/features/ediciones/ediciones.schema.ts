@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONSULTAS_MODOS } from '../../api/propuestas';
 
 const idString = (message: string) => z.string().regex(/^\d+$/, message);
 const isoDate = (message: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, message);
@@ -14,12 +15,17 @@ export const edicionSchema = z
     inicio: isoDate('Ingresá la fecha de inicio'),
     fin: isoDate('Ingresá la fecha de fin'),
     modalidadId: idString('Elegí la modalidad'),
-    cupoMaximo: integer('Ingresá el cupo (0 o más)'),
+    cupoMaximo: z
+      .string()
+      .trim()
+      .refine((value) => value === '' || /^\d+$/.test(value), 'Ingresá un número entero (0 o más) o dejalo vacío'),
     listaEspera: z.boolean(),
     inscripcionDesde: isoDate('Ingresá la apertura de inscripción'),
     inscripcionHasta: isoDate('Ingresá el cierre de inscripción'),
     requisitos: optionalText(4000),
     requisitosBeca: optionalText(4000),
+    // Vacío = «Igual que la propuesta» (se envía null).
+    consultas: z.enum(['', ...CONSULTAS_MODOS]),
   })
   .superRefine((value, ctx) => {
     if (value.inicio && value.fin && value.fin < value.inicio) {

@@ -15,6 +15,7 @@ NestJS 12, Knex 3 + `mysql2` (MySQL), `jose`, zod 4. ESM con `nodenext` y decora
 - **Usuarios y accesos**: `users/` (alta con plazo de clave provisoria, `ProvisionalPasswordSweeper` bloquea vencidos), `recovery/` (enlaces de un solo uso con hash del token, pedidos de ayuda, `RateLimiter` en memoria para los endpoints públicos). `auth/provisional-password.ts` concentra la regla del plazo.
 - **Becas** (`becas/`): solicitudes por inscripción; `InscripcionesService.applyBeca` vuelca el descuento (`arancel.domain.ts`: `applyBecaDecision`) a las cuotas pendientes y `planFor` lo aplica al salir de la lista de espera. Una solicitud pendiente excluye la reserva del vencimiento (`expiredReservations`).
 - **Historial** (`history/`): `History.record` en `TD_HISTORIAL` dentro de la transacción en curso.
+- **Consultas** (`consultas/`): preguntas de alumnos por edición; `consulta.domain.ts` decide qué ve cada alumno según el modo efectivo (edición sobre propuesta). El cupo de una edición puede ser `NULL` (sin límite): los tipos lo exponen como `number | null`.
 - Errores: `AllExceptionsFilter` (HTTP tal cual; el resto con id de referencia). 404 si no puede ver el recurso, 403 si lo ve sin permiso.
 
 ## Convenciones

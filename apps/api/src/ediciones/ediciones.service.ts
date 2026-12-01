@@ -56,13 +56,15 @@ export class EdicionesService {
       fin: input.fin ?? current.fin,
       inscripcionDesde: input.inscripcionDesde ?? current.inscripcionDesde,
       inscripcionHasta: input.inscripcionHasta ?? current.inscripcionHasta,
-      cupoMaximo: input.cupoMaximo ?? current.cupoMaximo,
+      cupoMaximo: input.cupoMaximo === undefined ? current.cupoMaximo : input.cupoMaximo,
     });
-    if (input.cupoMaximo !== undefined && input.cupoMaximo < current.ocupados) {
+    if (input.cupoMaximo !== undefined && input.cupoMaximo !== null && input.cupoMaximo < current.ocupados) {
       throw new BadRequestException(`El cupo no puede ser menor a los lugares ya ocupados (${current.ocupados})`);
     }
     await this.repository.update(id, input);
-    if (input.cupoMaximo !== undefined && input.cupoMaximo > current.cupoMaximo) await this.hooks.cupoChanged(id);
+    // Más lugares (o quitar el límite) libera a quienes esperan.
+    const grew = input.cupoMaximo === null ? current.cupoMaximo !== null : input.cupoMaximo !== undefined && current.cupoMaximo !== null && input.cupoMaximo > current.cupoMaximo;
+    if (grew) await this.hooks.cupoChanged(id);
     return this.get(id);
   }
 

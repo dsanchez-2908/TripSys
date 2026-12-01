@@ -57,7 +57,7 @@ export async function createEdicionAbierta(
   admin: Session,
   t: TestApp,
   propuestaId: number,
-  options: { cupo?: number; arancel?: Record<string, unknown>; inicio?: string; fin?: string } = {},
+  options: { cupo?: number | null; arancel?: Record<string, unknown>; inicio?: string; fin?: string } = {},
 ): Promise<{ id: number }> {
   const { modalidadId } = await catalogIds(admin);
   await admin.put(`/api/propuestas/${propuestaId}/arancel`).send(options.arancel ?? GRATUITA).expect(200);
@@ -69,7 +69,7 @@ export async function createEdicionAbierta(
       inicio: options.inicio ?? '2026-04-06',
       fin: options.fin ?? '2026-06-26',
       modalidadId,
-      cupoMaximo: options.cupo ?? 2,
+      cupoMaximo: options.cupo === undefined ? 2 : options.cupo,
       inscripcionDesde: '2026-02-01',
       inscripcionHasta: '2026-03-31',
     })

@@ -5,6 +5,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { arancelSchema } from '../propuestas/propuestas.controller.js';
 import type { ArancelRecord } from '../propuestas/propuestas.repository.js';
 import { EDICION_ESTADOS } from './edicion.domain.js';
+import { CONSULTA_MODOS } from '../consultas/consulta.domain.js';
 import type { Clase, Edicion, Oferta } from './ediciones.repository.js';
 import { EdicionesService } from './ediciones.service.js';
 
@@ -33,12 +34,13 @@ const edicionFields = {
   inicio: isoDate,
   fin: isoDate,
   modalidadId: z.number().int().positive(),
-  cupoMaximo: z.number().int().min(0),
+  cupoMaximo: z.number().int().min(0).nullable(),
   listaEspera: z.boolean(),
   inscripcionDesde: isoDate,
   inscripcionHasta: isoDate,
   requisitos: nullableText(4000),
   requisitosBeca: nullableText(4000),
+  consultas: z.enum(CONSULTA_MODOS).nullable(),
 };
 const createSchema = z.object({
   propuestaId: z.number().int().positive(),
@@ -46,6 +48,8 @@ const createSchema = z.object({
   listaEspera: edicionFields.listaEspera.default(true),
   requisitos: edicionFields.requisitos.default(null),
   requisitosBeca: edicionFields.requisitosBeca.default(null),
+  cupoMaximo: edicionFields.cupoMaximo.default(null),
+  consultas: edicionFields.consultas.default(null),
 });
 const updateSchema = z.object(edicionFields).partial();
 const estadoSchema = z.object({ estado: z.enum(EDICION_ESTADOS) });

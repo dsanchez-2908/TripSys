@@ -1,14 +1,14 @@
 import Typography from '@mui/material/Typography';
 import { useForm } from '@tanstack/react-form';
 import { createCallable } from 'react-call';
-import type { Propuesta } from '../../api/propuestas';
+import type { ConsultasModo, Propuesta } from '../../api/propuestas';
 import { notify } from '../../components/AppSnackbar';
 import { EXIT_ANIMATION_MS } from '../../components/ConfirmDialog';
 import { FormCheckboxField, FormSelectField, FormTextField } from '../../components/form/FormFields';
 import { FieldRow, FormModal } from '../../components/FormModal';
 import { emptyToNull, toId } from '../../lib/forms';
 import { useCatalogOptions } from '../catalogs/catalogs.queries';
-import { MODO_LABELS } from './propuestas.rules';
+import { CONSULTAS_AYUDA, CONSULTAS_OPTIONS, MODO_LABELS } from './propuestas.rules';
 import { useCreatePropuesta, useUpdatePropuesta } from './propuestas.queries';
 import { propuestaSchema } from './propuestas.schema';
 
@@ -34,6 +34,7 @@ function Body({ propuesta, open, onClose }: Props & { open: boolean; onClose: ()
       requiereAsistencia: propuesta?.requiereAsistencia ?? true,
       requisitos: propuesta?.requisitos ?? '',
       requisitosBeca: propuesta?.requisitosBeca ?? '',
+      consultas: (propuesta?.consultas ?? 'DESHABILITADAS') as ConsultasModo,
       activa: propuesta?.activa ?? true,
     },
     validators: { onChange: propuestaSchema },
@@ -115,6 +116,17 @@ function Body({ propuesta, open, onClose }: Props & { open: boolean; onClose: ()
             multiline
             rows={3}
             helperText="Si lo completás, los alumnos ven el botón “Solicitar beca” con estos requisitos. Dejalo vacío si no ofrece becas. El de la edición reemplaza al de la propuesta."
+          />
+        )}
+      </form.Field>
+      <form.Field name="consultas">
+        {(field) => (
+          <FormSelectField
+            field={field}
+            label="Consultas de los alumnos"
+            required
+            options={CONSULTAS_OPTIONS}
+            helperText={CONSULTAS_AYUDA}
           />
         )}
       </form.Field>

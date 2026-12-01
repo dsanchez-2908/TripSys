@@ -1,4 +1,4 @@
-import type { Arancel, ArancelInput, ModoInscripcion } from './propuestas';
+import type { Arancel, ArancelInput, ConsultasModo, ModoInscripcion } from './propuestas';
 import { apiFetch } from './http';
 
 export const EDICION_ESTADOS = ['BORRADOR', 'ABIERTA', 'EN_CURSO', 'FINALIZADA', 'CANCELADA'] as const;
@@ -16,16 +16,20 @@ export type Edicion = {
   fin: string;
   modalidadId: number;
   modalidad: string;
-  cupoMaximo: number;
+  /** `null` = sin límite de lugares (nunca hay lista de espera). */
+  cupoMaximo: number | null;
   listaEspera: boolean;
   inscripcionDesde: string;
   inscripcionHasta: string;
   requisitos: string | null;
   /** Requisitos de beca de la edición; si está vacío rige el de la propuesta. */
   requisitosBeca: string | null;
+  /** Modo de consultas propio; `null` = igual que la propuesta. */
+  consultas: ConsultasModo | null;
   estado: EdicionEstado;
   ocupados: number;
-  disponibles: number;
+  /** `null` cuando no hay límite de cupo. */
+  disponibles: number | null;
   enEspera: number;
 };
 
@@ -35,12 +39,14 @@ export type EdicionInput = {
   inicio: string;
   fin: string;
   modalidadId: number;
-  cupoMaximo: number;
+  /** `null` = sin límite. */
+  cupoMaximo: number | null;
   listaEspera: boolean;
   inscripcionDesde: string;
   inscripcionHasta: string;
   requisitos: string | null;
   requisitosBeca: string | null;
+  consultas: ConsultasModo | null;
 };
 
 export type Oferta = {

@@ -6,7 +6,8 @@ export type ListaEsperaEdicion = {
   edicion: string;
   estado: string;
   inicio: string;
-  cupoMaximo: number;
+  /** `null` = sin límite. */
+  cupoMaximo: number | null;
   ocupados: number;
   enEspera: number;
 };

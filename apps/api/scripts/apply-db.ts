@@ -4,8 +4,10 @@ import { applySqlScripts, openScriptConnection } from './db-apply.js';
 import { seedDemoData } from './seed-demo.js';
 import { seedInitialUsers } from './seed-users.js';
 
-// Uso: pnpm db:apply [--test]   (--test aplica sobre <DB_NAME>_test, la base de los e2e)
-process.loadEnvFile('.env');
+// Uso: pnpm db:apply [--test] [--sin-demo] [--env=.env.railway]
+// --test aplica sobre <DB_NAME>_test (la base de los e2e); --env elige otro archivo de configuración (por defecto .env).
+const envArg = process.argv.find((arg) => arg.startsWith('--env='));
+process.loadEnvFile(envArg ? envArg.slice('--env='.length) : '.env');
 
 const env = envSchema
   .pick({ DB_HOST: true, DB_PORT: true, DB_USER: true, DB_PASSWORD: true, DB_NAME: true, PASSWORD_HASH_ITERATIONS: true })

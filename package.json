@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm --parallel -r dev",
     "build": "pnpm -r build",
+    "start": "node apps/api/dist/main.js",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --if-present test",
     "db:apply": "pnpm --filter @tipsys/api db:apply"

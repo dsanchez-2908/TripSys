@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm --parallel -r dev",
     "build": "pnpm -r build",
+    "postinstall": "node scripts/build-if-missing.mjs",
     "start": "node apps/api/dist/main.js",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --if-present test",
